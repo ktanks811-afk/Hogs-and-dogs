@@ -49,6 +49,12 @@ button:focus-visible,canvas:focus-visible{outline:3px solid var(--orange);outlin
 #hud:has(~#card:not([hidden]))>*{visibility:hidden}
 #card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,88%);background:var(--cream);color:var(--deep);border-radius:10px;padding:18px 20px;display:grid;grid-template-columns:auto 1fr;gap:4px 20px;align-items:center}#score{font-size:76px;font-weight:700;line-height:.9;text-align:center}#score small{display:block;font-size:18px;margin-top:8px}#card[data-tier=Record] #score,#card[data-tier=Trophy] #score{color:#b83f00}#card h2{font-size:26px}#card dl{display:grid;grid-template-columns:auto 1fr;gap:1px 14px;margin:6px 0 0;font-size:16px}dt{color:#6d4a2c}dd{margin:0;font-weight:600}#card .row{grid-column:1/-1;margin-top:10px}#card button{background:var(--deep);color:var(--cream)}
 #log{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}#log li{background:var(--deep);border-radius:8px;padding:10px 14px;display:flex;justify-content:space-between;gap:12px}#log b{font-size:18px}
+/* a game controller is in use: its button names stand on the buttons, and what only a thumb needs is gone */
+#padsay{position:absolute;left:50%;top:max(14px,var(--st));transform:translateX(-50%);background:var(--cream);color:var(--deep);border-radius:8px;padding:9px 16px;font-weight:700;white-space:nowrap;pointer-events:none;z-index:5}
+#game[data-pad] #trig,#game[data-pad] #stick{display:none}#game[data-pad] :is(button,select,input,a):focus{outline:4px solid var(--orange);outline-offset:-4px}#game[data-pad] #go:focus{outline-color:var(--cream)}#game[data-pad] .pics button:focus{outline:0;box-shadow:0 0 0 4px var(--orange)}#game[data-pad] .pics button[aria-pressed=true]:not(:focus){box-shadow:none}
+#game[data-pad] :is(#gunbtn,#mapbtn,#menubtn,#down,#keep,#close,#tclose,#go:enabled)::after{display:inline-block;min-width:24px;height:24px;margin-left:9px;padding:0 5px;border-radius:12px;background:var(--cream);color:var(--deep);font:700 14px/24px system-ui,sans-serif;text-align:center;vertical-align:middle}
+#game[data-pad] #gunbtn::after{content:var(--west)}#game[data-pad] #mapbtn::after{content:var(--north)}#game[data-pad] :is(#menubtn,#go:enabled)::after{content:var(--start)}#game[data-pad] :is(#down,#close,#tclose)::after{content:var(--east)}#game[data-pad] #keep::after{content:var(--south)}
+#game[data-pad] #zoom::before,#game[data-pad] #zoom::after{position:absolute;right:60px;font:700 14px/1 system-ui,sans-serif;text-shadow:0 1px 4px #000}#game[data-pad] #zoom::before{content:var(--r1);top:16px}#game[data-pad] #zoom::after{content:var(--l1);bottom:16px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <main id="game">
@@ -67,6 +73,7 @@ button:focus-visible,canvas:focus-visible{outline:3px solid var(--orange);outlin
 <section id="menu" class="sheet solid" aria-label="Start"><div id="left"><h1>The Hunter</h1><p>62 acres of Alabama woods</p><p id="addhow" hidden>For full screen, tap Share, then Add to Home Screen.</p><button id="add" hidden>Install the game</button><button id="go" disabled><span id="gotext">Loading</span><i id="bar"></i></button><button id="best">Trophies</button></div>
 <div id="picks"><div><h2>Hunter</h2><div class="pics" id="hunters"></div></div><div><h2>Rifle</h2><div class="pics wide" id="rifles"></div></div><div><h2>Season</h2><div class="row" id="seasons"></div></div><div><h2>Time of day</h2><div class="row" id="mtimes"></div></div><div><h2>Weather</h2><div class="row" id="mskies"></div></div><div><h2>Gear on the rifle</h2><div class="row" id="gear"></div></div><p id="about"></p></div></section>
 <section id="trophies" class="sheet" hidden aria-label="Trophies"><header><h2>Trophies</h2><button id="tclose">Back</button></header><ul id="log"></ul><p id="credit">Antler clash recording by Bryan C. Smith, iNaturalist, CC BY 4.0</p></section>
+<div id="padsay" role="status" hidden></div>
 </main>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 <script type="module" src="./app.js"></script>
