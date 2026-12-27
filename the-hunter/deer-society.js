@@ -103,7 +103,7 @@ export class DeerSociety {
     this.onevent('alarm', a);
   }
   watch(dt, who) {
-    for (const a of this.deer) { a.fleeing = Math.max(0, (a.fleeing || 0) - dt); if (!who || a.fleeing > 0) continue; const d = Math.hypot(a.x - who.x, a.z - who.z), rut = a.lost ? .55 : 1, down = a.m.isDown ? .8 : 1, seen = (who.high ? .35 : 1) * rut * down * (who.speed > 3 ? 48 : who.speed > 1.2 ? 30 : who.speed > .3 ? 19 : 9);   // a deer sees movement; a person who stands still or sits up high is easy to miss
+    for (const a of this.deer) { a.fleeing = Math.max(0, (a.fleeing || 0) - dt); if (!who || a.fleeing > 0) continue; const d = Math.hypot(a.x - who.x, a.z - who.z), rut = a.lost ? .55 : 1, down = a.m.isDown ? .8 : 1, seen = (who.high ? .35 : 1) * (who.soft ?? 1) * rut * down * (who.speed > 3 ? 48 : who.speed > 1.2 ? 30 : who.speed > .3 ? 19 : 9);   // a deer sees movement; a person who stands still or sits up high is easy to miss
       a.wary = clamp(a.wary + (d < seen ? dt * (1 + 2 * (1 - d / seen)) * .45 : -dt * .12), 0, 1.2); if (d < seen * .33 || a.wary >= 1) { a.wary = .3; this.alarm(a, who) } else if (a.wary > .42 && !(a.eyed > this.time)) { a.eyed = this.time + 9; if (!a.duel) a.live(stare(a, who)) } }
   }
 
