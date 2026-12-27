@@ -4,7 +4,7 @@
 import * as T from 'three';
 const V = (x, y, z) => new T.Vector3(x, y, z);
 export class Attachments {
-  constructor(rifle) { this.rifle = rifle; this.base = { ...rifle.userData }; this.on = {}; this.irons = false; this.open = 0; this.deploy = false; this.strap = null; }
+  constructor(rifle) { this.rifle = rifle; this.base = { ...rifle.userData }; this.on = {}; this.irons = false; this.open = 0; this.deploy = false; this.strap = null; if (rifle.userData.sight === 'dot') rifle.getObjectByName('lens')?.traverse((m) => { if (m.isMesh) m.material = new T.MeshStandardMaterial({ color: 0xff9a80, transparent: true, opacity: .10, metalness: .9, roughness: .04, depthWrite: false }); }); }
   add(scene) {
     const o = scene.userData.slot ? scene : scene.getObjectByName('rifle'), d = o.userData, g = this.base; this.remove(d.slot); this.on[d.slot] = o;
     if (d.slot === 'optic') { o.position.set(0, g.rail[0], g.rail[1]); this.irons = false; }
@@ -17,6 +17,7 @@ export class Attachments {
   useIrons(v) { this.irons = v && !!this.base.irons; if (this.irons) this.remove('optic'); this.#apply(); }
   #apply() {
     const g = this.base, { optic, muzzle } = this.on, u = this.rifle.userData, show = (n, v) => { const o = this.rifle.getObjectByName(n); if (o) o.visible = v; };
+    if (g.type && g.type !== 'rifle') { Object.assign(u, g); return; } // shotguns, pistols and bows keep their own sights
     Object.assign(u, g, { fpEye: undefined, muzzle: g.muzzle, sight: 'scope' }); show('scope', !optic && !this.irons); show('rail', !this.irons);
     if (optic) { const d = optic.userData; u.scope = g.rail[0] + d.axis; u.mag = d.mag; if (d.eyepiece !== undefined) u.eyepiece = g.rail[1] + d.eyepiece; if (d.mag === 1) { u.sight = 'dot'; u.fpEye = g.rail[1] - .068; } else u.sight = 'long'; }
     if (this.irons) { u.scope = g.irons; u.mag = 1; u.sight = 'irons'; }

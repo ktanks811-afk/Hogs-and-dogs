@@ -47,23 +47,23 @@ export async function createDeer({ scene, cam, woods, map, phone, sound, random 
     const need = Object.values(today).filter(Boolean); if (need.length) await pen.load(need).catch(e => { console.warn('record deer', e.message); for (const k in today) today[k] = null }); return herd.setSeason(id) };
 
   // ---------- what a shot hits ----------
-  D.power = 1.7;
+  D.power = 1.7; D.fade = 700; D.run = 1;      // fade: metres in which the punch falls to 37%. run: how much further it goes than with a rifle bullet
   D.cast = (o, d, max) => {
     let best = max, hit = null; for (const a of D.all) { const mx = a.x - o[0], mz = a.z - o[2], my = ground(a.x, a.z) + .8 - o[1], t = mx * d[0] + my * d[1] + mz * d[2]; if (t < -2 || t - 2 > best || Math.hypot(mx - d[0] * t, my - d[1] * t, mz - d[2] * t) > 1.9) continue; a.body.group.updateMatrixWorld(true); const c = coatHit(a.body, o, d, best); if (c) { best = c.t; hit = { t: c.t, at: [0, 1, 2].map(i => o[i] + d[i] * c.t), n: c.n, deer: a, out: c.out, bone: c.bone, dir: [...d] } } }
     return hit && read(hit, o, d);
   };
   // follow the bullet through the deer: bone slows it, a shoulder can stop it, and the worst thing it touched decides what happens
   function read(h, o, d) {
-    const a = h.deer; let punch = D.power * Math.exp(-h.t / 700) * (.9 + random() * .2); h.path = []; h.stop = null; h.broken = [];
+    const a = h.deer; let punch = D.power * Math.exp(-h.t / D.fade) * (.9 + random() * .2); h.path = []; h.stop = null; h.broken = [];
     for (const q of through(a.body, o, d, h.t, h.out)) { h.path.push(q); if (q.kind === 'leg' || q.kind === 'thigh' || q.kind === 'shoulder' || q.kind === 'hip') h.broken.push(q); punch -= TOLL[q.kind] || .05; const caught = q.kind === 'shoulder' && !h.held && (h.held = true) && random() < clamp(1.12 - D.power * .33, .30, .75); if (caught || punch <= 0) { h.stop = q.t + Math.min(.03, (q.out - q.t) / 2); break } }
     const near = h.path.filter(q => h.stop === null || q.t <= h.stop), has = n => near.some(q => q.name === n), lungs = has('lungL') + has('lungR'), hip = near.some(q => q.kind === 'hip'), sh = near.find(q => q.kind === 'shoulder'), thigh = near.find(q => q.kind === 'thigh'), leg = near.find(q => q.kind === 'leg'); h.path = near; h.end = h.stop ?? h.out; h.lame = {}; for (const q of h.broken) if (q.kind !== 'hip') h.lame[q.name.slice(-1) + (/fore|blade|shoulder/.test(q.name) ? 'F' : 'H')] = 1; if (hip) h.lame[near.find(q => q.kind === 'hip').name.slice(-1) + 'H'] = 1;
     const kill = DEADLY.find(([n]) => n === 'lungs' ? lungs : n === 'hip' ? hip : n === 'thigh' ? thigh : has(n)); h.run = null;
-    if (kill) { h.where = kill[0]; h.run = [...kill[1]]; h.say = kill[2]; if (h.where === 'lungs' && lungs === 1) h.run = [80, 150]; if (h.run[1] && sh) h.run = h.run.map(v => v * .6) }
+    if (kill) { h.where = kill[0]; h.run = [...kill[1]]; h.say = kill[2]; if (h.where === 'lungs' && lungs === 1) h.run = [80, 150]; if (h.run[1] && sh) h.run = h.run.map(v => v * .6); if (D.run !== 1) h.run = h.run.map(v => v * D.run) }
     else if (sh) Object.assign(h, { where: 'shoulder', say: 'Broken shoulder' }); else if (leg) Object.assign(h, { where: 'leg', say: /^fore/.test(leg.name) ? 'Broken front leg' : 'Broken back leg' }); else if (has('jaw')) Object.assign(h, { where: 'jaw', say: 'Jaw hit' }); else Object.assign(h, { where: 'flesh', say: 'Flesh wound' });
     return h;
   }
   D.hit = (h, from) => {
-    const a = h.deer; if (a.down) return a.struck; if (a.struck && !h.run) Object.assign(a.m.lame, h.lame); if (a.struck && !(h.run && (!a.struck.run || h.run[1] < a.struck.left))) return h; if (a.duel) herd.endDuel(a.duel); a.fleeing = 0; a.struck = { say: h.say, where: h.where, run: h.run, from: { x: from[0], z: from[2] }, d: [...h.at], left: h.run ? h.run[0] + random() * (h.run[1] - h.run[0]) : Infinity, parts: [...new Set([...(a.struck?.parts || []), ...h.path.map(q => q.label)])], dir: h.dir }; a.every = 1; Object.assign(a.m.lame, h.lame);
+    const a = h.deer; if (a.down) return a.struck; if (a.struck && !h.run) Object.assign(a.m.lame, h.lame); if (a.struck && !(h.run && (!a.struck.run || h.run[1] < a.struck.left))) return h; if (a.duel) herd.endDuel(a.duel); a.fleeing = 0; a.struck = { say: h.say, where: h.where, run: h.run, from: { x: from[0], z: from[2] }, d: [...h.at], left: h.run ? h.run[0] + random() * (h.run[1] - h.run[0]) : Infinity, parts: [...new Set([...(a.struck?.parts || []), ...h.path.map(q => q.label), ...(h.more || [])])], dir: h.dir }; a.every = 1; Object.assign(a.m.lame, h.lame);
     if (h.run && a.struck.left < 1) collapse(a, true, h); else { a.m.offV += h.where === 'heart' || h.where === 'lungs' ? .5 : -.35; herd.alarm(a, a.struck.from); a.fleeing = Math.max(a.fleeing, 20) } return a.struck;
   };
   // every deer near enough hears the shot; most run, the rest stand and stare
