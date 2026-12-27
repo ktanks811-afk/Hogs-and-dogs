@@ -33,7 +33,7 @@ export function createCareer(save, keepIt) {
     earn(n) { if (!c()) return 0; n = Math.max(0, Math.round(n)); c().money += n; c().earned = (c().earned || 0) + n; told(); return n },
     reward: f => L.earn(Math.round((40 + f.rating * 3 + (f.tier === 'Record' ? 400 : f.tier === 'Trophy' ? 120 : 0)) / 5) * 5),
     fits(rifle, fit) { const f = { ...fit }; if (/^optic/.test(f.optic) && !L.owns(f.optic)) f.optic = 'scope'; if (f.muzzle !== 'bare' && !L.owns(f.muzzle)) f.muzzle = 'bare'; for (const k of ['bipod', 'sling', 'cuff']) if (!L.owns(k)) f[k] = false; return f },
-    begin({ name, past, money, owned }) { const p = c()?.provisional ? c() : null, first = p && (PAST.find(q => q.id === p.past) || PAST[0]), bought = p ? p.owned.filter(i => !first.owned.includes(i)) : [], extra = p?.earned || 0;      // whatever a stand-in earned and bought goes to the hunter who takes over
+    begin({ name, past, money, owned, whole }) { const p = !whole && c()?.provisional ? c() : null, first = p && (PAST.find(q => q.id === p.past) || PAST[0]), bought = p ? p.owned.filter(i => !first.owned.includes(i)) : [], extra = p?.earned || 0;      // whatever a stand-in earned and bought goes to the hunter who takes over (whole: it is already counted in money and owned)
       save.career = { name, past, money: Math.max(0, money + extra - bought.reduce((s, i) => s + L.price(i), 0)), owned: [...new Set([...owned, ...bought])], since: Date.now(), earned: extra }; told() }, change(o) { Object.assign(c(), o); told() },
     onchange(f) { ears.add(f); return () => ears.delete(f) },
     soft: () => (L.on && c().owned.includes('rubber') ? .88 : 1) * (L.on && c().owned.includes('nose') ? .92 : 1) };

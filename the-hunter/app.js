@@ -23,9 +23,9 @@ if (!installed && apple) { $('addhow').hidden = false }
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); if (installed) return; const b = $('add'); b.hidden = false; b.onclick = async () => { b.hidden = true; e.prompt() } });
 addEventListener('appinstalled', () => { $('add').hidden = true });
 
-// ---------- sound and updates when the player leaves and comes back ----------
+// ---------- sound and updates when the player leaves and comes back (never while they are making their hunter) ----------
 const wake = () => { const c = window.hunt?.sound?.ctx; if (c && c.state !== 'running' && c.state !== 'closed') c.resume().catch(() => { }) };
-document.addEventListener('visibilitychange', () => { if (document.hidden) { window.hunt?.sound?.ctx?.suspend().catch(() => { }); return } wake(); if (reg && !moving && window.hunt && $('gotext').textContent === 'Start hunting') newer().catch(() => { }) });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { window.hunt?.sound?.ctx?.suspend().catch(() => { }); return } wake(); if (reg && !moving && window.hunt && $('gotext').textContent === 'Start hunting' && !window.hunt.newlife?.on) newer().catch(() => { }) });
 addEventListener('pointerdown', wake, true); addEventListener('gesturestart', e => e.preventDefault());
 
 if (!await files()) { navigator.storage?.persist?.().catch(() => { }); import('./game.js').catch(e => { console.error(e); $('gotext').textContent = 'Could not load. Tap to try again.'; $('go').disabled = false; $('go').onclick = () => location.reload() }) }
