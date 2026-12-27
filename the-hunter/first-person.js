@@ -24,7 +24,7 @@ const drop = o => o?.traverse(m => { if (!m.isMesh) return; m.geometry.dispose()
 const canvasTex = (n, f) => { const c = document.createElement('canvas'); c.width = c.height = n; f(c.getContext('2d')); return new THREE.CanvasTexture(c) };
 
 export function createFirstPerson({ renderer, scene, cam, woods, map, calm = false, view, audio = () => null }) {
-  const root = new THREE.Group(), hits = new Hits(map), fx = createFx({ woods, map }), shake = new Shake(); shake.off = calm; root.rotation.y = Math.PI; cam.add(root); if (!cam.parent) scene.add(cam);
+  const root = new THREE.Group(), hits = Object.assign(new Hits(map), { skin: woods.skin }), fx = createFx({ woods, map }), shake = new Shake(); shake.off = calm; root.rotation.y = Math.PI; cam.add(root); if (!cam.parent) scene.add(cam);
   // ---------- looking through the scope: the glass is open, so the woods show inside the tube while the view closes in ----------
   const hole = { uC: { value: new THREE.Vector3() }, uN: { value: new THREE.Vector3(0, 0, 1) }, uR: { value: 0 } }, OC = new THREE.Vector3(), ON = new THREE.Vector3(), Q2 = new THREE.Quaternion(), tan = d => Math.tan(d * Math.PI / 360), glide = x => x * x * (3 - 2 * x);
   const open = o => o?.traverse(m => { if (!m.isMesh || m.material.isShaderMaterial || m.material.userData.open) return; m.material.userData.open = true; m.material.onBeforeCompile = s => { Object.assign(s.uniforms, hole); s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 uC, uN; uniform float uR; void main() { if (uR > 0.) { vec3 p = -vViewPosition; float t = dot(uC, uN) / dot(p, uN); if (t > 0. && t < 1.03 && distance(p * t, uC) < uR) discard; }') } });
@@ -83,7 +83,7 @@ export function createFirstPerson({ renderer, scene, cam, woods, map, calm = fal
   // ---------- what the bullet hits: map shapes first, then the real triangles of buildings and logs, then deer ----------
   const ray = new THREE.Raycaster(), sph = new THREE.Sphere(), N3 = new THREE.Matrix3();
   gun.cast = (o, d, max = 400) => {
-    const h = hits.cast(o.toArray(), d.toArray(), max); ray.set(o, d); ray.near = 0; ray.far = h.what ? h.t : max;
+    const h = hits.cast(o.toArray(), d.toArray(), max, true); ray.set(o, d); ray.near = 0; ray.far = h.what ? h.t : max;
     for (const m of woods.solids) { sph.copy(m.geometry.boundingSphere || (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere)).applyMatrix4(m.matrixWorld); if (!ray.ray.intersectsSphere(sph) || o.distanceTo(sph.center) - sph.radius > ray.far) continue; const q = ray.intersectObject(m, false)[0]; if (q && q.distance < ray.far) { ray.far = h.t = q.distance; h.what = m.userData.what; h.at = q.point.toArray(); const n = q.face.normal.clone().applyMatrix3(N3.getNormalMatrix(m.matrixWorld)).normalize(); if (n.dot(d) > 0) n.negate(); h.n = n.toArray(); h.tree = null } }
     const a = gun.targets?.(o.toArray(), d.toArray(), h.what ? h.t : max); if (a) Object.assign(h, a, { what: 'deer', tree: null }); const b = gun.props?.(o.toArray(), d.toArray(), h.what ? h.t : max); if (b) Object.assign(h, b, { tree: null }); h.leaves = h.leaves.filter(q => q.t < h.t); return h.what ? h : null;
   };
