@@ -118,6 +118,8 @@ export class WoodsMap {
     let h = top * S(24, west ? 175 : 205, e); h -= S(220, 420, a) * 9;
     const up = S(30, 95, a), dw = 22 * noise(x * .014, z * .014, 10), du = (x + .35 * z + dw) * .0042, dv = (z - .35 * x + dw * 1.4) * .0135, dr = noise(du + 3, dv, 3) + .35 * noise(du * 2.3, dv * 2.1, 11); h -= up * (1 - S(140, 240, a)) * 6.5 * Math.exp(-((dr / .24) ** 2));                        // draws feeding the creek
     h += up * (3.4 * noise(x * .013, z * .013, 4) + 1.1 * noise(x * .04, z * .04, 7)) + .28 * noise(x * .11, z * .11, 8) + .07 * noise(x * .4, z * .4, 9);
+    // ridged fractal terrain: folding the noise at zero makes sharp crests, and each finer layer only grows where the one before it stood high. It gives the hillsides spurs and washes
+    if (up > .01) { let amp = 1.5, f = .026, w = 1, r = 0; for (let k = 0; k < 3; k++) { let n = 1 - Math.abs(noise(x * f + dw * .02, z * f, 21 + k)) * 1.55; n = Math.max(0, n); n *= n; r += (n - .38) * amp * w; w = Math.min(1, n * 1.5); amp *= .42; f *= 2.1 } h += up * r }
     return h - z * .008 + 3;
   }
   bed(z) { return 3 - z * .008 - 1.25 + .1 * noise(z * .06, 1, 12) }          // creek bottom
