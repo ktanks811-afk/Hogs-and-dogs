@@ -48,9 +48,12 @@ export async function createDeer({ scene, cam, woods, map, phone, sound, random 
 
   // ---------- what a shot hits ----------
   D.power = 1.7; D.fade = 700; D.run = 1;      // fade: metres in which the punch falls to 37%. run: how much further it goes than with a rifle bullet
+  // Fair shots: a picture takes a moment to reach the screen, and longer when the phone stutters. So a shot is tested against where each deer stood in the
+  // picture the player fired at (D.lag seconds ago), not where it has run to since. Moving the line of fire by the same step does that.
+  D.lag = 0; let now = 0; const chest = a => a.body.bone.chest?.matrixWorld.elements, past = a => { const T = a.trace, c = chest(a); if (!D.lag || !T || !c || a.down || T.length < 2) return [0, 0, 0]; const t = now - D.lag; let i = T.length - 1; while (i > 0 && T[i - 1][0] >= t) i--; const q = T[Math.max(0, i - 1)], p = T[i], k = p[0] > q[0] ? Math.max(0, Math.min(1, (t - q[0]) / (p[0] - q[0]))) : 1, s = [0, 1, 2].map(n => c[12 + n] - q[1 + n] - (p[1 + n] - q[1 + n]) * k); return Math.hypot(...s) > 3 ? [0, 0, 0] : s };
   D.cast = (o, d, max) => {
-    let best = max, hit = null; for (const a of D.all) { const mx = a.x - o[0], mz = a.z - o[2], my = ground(a.x, a.z) + .8 - o[1], t = mx * d[0] + my * d[1] + mz * d[2]; if (t < -2 || t - 2 > best || Math.hypot(mx - d[0] * t, my - d[1] * t, mz - d[2] * t) > 1.9) continue; a.body.group.updateMatrixWorld(true); const c = coatHit(a.body, o, d, best); if (c) { best = c.t; hit = { t: c.t, at: [0, 1, 2].map(i => o[i] + d[i] * c.t), n: c.n, deer: a, out: c.out, bone: c.bone, dir: [...d] } } }
-    return hit && read(hit, o, d);
+    let best = max, hit = null; for (const a of D.all) { const mx = a.x - o[0], mz = a.z - o[2], my = ground(a.x, a.z) + .8 - o[1], t = mx * d[0] + my * d[1] + mz * d[2]; if (t < -2 || t - 2 > best || Math.hypot(mx - d[0] * t, my - d[1] * t, mz - d[2] * t) > 1.9) continue; a.body.group.updateMatrixWorld(true); const s = past(a), o2 = [o[0] + s[0], o[1] + s[1], o[2] + s[2]], c = coatHit(a.body, o2, d, best); if (c) { best = c.t; hit = { o: o2, t: c.t, at: [0, 1, 2].map(i => o2[i] + d[i] * c.t), n: c.n, deer: a, out: c.out, bone: c.bone, dir: [...d] } } }
+    return hit && read(hit, hit.o, d);
   };
   // follow the bullet through the deer: bone slows it, a shoulder can stop it, and the worst thing it touched decides what happens
   function read(h, o, d) {
@@ -83,7 +86,7 @@ export async function createDeer({ scene, cam, woods, map, phone, sound, random 
     if (a.fell > 1 && !a.told) { a.told = true; D.onfall?.(a) }
   }
   D.update = (dt, who) => {
-    if (woods.time !== shadeFor) readShade(); herd.clock = woods.time; herd.update(dt, who); for (const a of D.fallen) falling(a, dt);
+    if (woods.time !== shadeFor) readShade(); herd.clock = woods.time; for (const a of herd.deer) { const T = a.trace ||= [], c = chest(a); if (c) { T.push([now, c[12], c[13], c[14]]); if (T.length > 16) T.shift() } } now += dt; herd.update(dt, who); for (const a of D.fallen) falling(a, dt);
     for (const a of herd.deer) { const z = a.m.size, on = who && a.wary > .3 && !(a.fleeing > 0) && !a.struck && (a.m.speed || 0) < .5 && !(a.m.pose?.ground > .3) && Math.hypot(a.x - who.x, a.z - who.z) < 110; a.m.watch = on ? { x: who.x / z, z: who.z / z, y: (map.heightAt(who.x, who.z) + 1.6) / z } : null }
     for (const a of [...herd.deer]) { const s = a.struck; if (!s) continue; a.every = 1; const go = a.m.speed * dt; s.left -= go; s.drip = (s.drip ?? .6) - go; if (s.drip < 0 && s.run) { s.drip = .5 + random() * (s.where === 'body' ? 3.4 : 1.5); D.onbleed?.(a) } if (a.fleeing < 3 && s.run) a.fleeing = 3; if (s.run && s.left < 9) { if (a.nav) a.nav.speed = 1.6 + s.left * .5; if (!a.staggered) { a.staggered = true; a.b.pose?.('clamp', 4, { n1: -.35, n2: -.25, open: .3 }) } } if (s.run && (s.left <= 0 || (s.t = (s.t || 0) + dt) > 26) && a.m.state === 'ground') collapse(a, false) }
   };

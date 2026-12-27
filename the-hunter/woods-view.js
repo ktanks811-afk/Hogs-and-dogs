@@ -14,6 +14,7 @@
 //     included. Both maps are kept and reused; when you have walked far enough a new copy is drawn a slice per frame, then swapped in whole.
 //   Meshes: 20-byte quantized vertices, stored compressed in tex/trees.glb and tex/camp.glb (woods-mesh.js, src/pack.mjs).
 import { createCreek, creekU, CHOP } from './woods-creek.js';
+import { createAir, airU, BOUNCE } from './woods-air.js';
 import * as THREE from 'three';
 import { buildTree, KINDS, CELL, VARIANTS, seedOf, geo } from './woods-trees.js';
 import { pack, openMeshes, BARK_UV } from './woods-mesh.js';
@@ -37,7 +38,7 @@ const MAPSIZE = EDGE * 2;
 const U = { uTime: { value: 0 }, uWind: { value: 1 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() }, uHazeSun: { value: new THREE.Color() }, uDensity: { value: .006 }, uShadeMap: { value: null }, uSplat: { value: null }, uEye: { value: new THREE.Vector3() }, uCastC: { value: new THREE.Vector3() }, uCastR: { value: 50 }, uNoise: { value: null }, uCoverR: { value: 25 }, uFine: { value: null }, uFineM: { value: new THREE.Matrix4() }, uFineR: { value: 12 }, uBand: { value: new THREE.Vector4(16, 19, 40, 46) }, uHero: { value: new THREE.Vector2(6, 7) }, uZoom: { value: 1 }, uDark: { value: 0 },
   uZenith: { value: new THREE.Color() }, uCloudShade: { value: null }, uSkyA: { value: null }, uSkyB: { value: null }, uSkyMix: { value: 0 }, uFlash: { value: new THREE.Color(0, 0, 0) }, uBoltAt: { value: new THREE.Vector3(0, 1, 0) }, uWet: { value: 0 }, uRain: { value: 0 }, uOver: { value: 0 }, uGloom: { value: 0 }, uGale: { value: new THREE.Vector2(0, 1) },
   uPush: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 0)) }, uRings: { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, 0, -99, 0)) }, ...windU };
-Object.assign(U, creekU);
+Object.assign(U, creekU, airU);
 const FRAG_COMMON = /* glsl */`
 uniform vec3 uSun, uSunCol, uHaze, uHazeSun, uEye, uCastC, uFlash, uZenith; uniform float uDensity, uCastR, uTime, uDark, uWet, uRain, uOver; uniform sampler2D uShadeMap, uCloudShade; varying vec3 vW;
 float cloudy(vec3 p) { return 1. - .86 * (1. - uOver) * texture2D(uCloudShade, p.xz / 900. + .5).r; }      // the shadow of the clouds passing over
@@ -93,7 +94,7 @@ function patch(mat, o) {                      // o: { inst, leaf, frag, vert, no
     }
     if (o.big) v = R(v, '#include <begin_vertex>', `vec3 transformed = position * vec3(${o.big});`);
     v = R(v, '#include <project_vertex>', (o.vafter || '') + '#include <project_vertex>\nvW = (modelMatrix * vec4(transformed, 1.)).xyz;');
-    f = FRAG_COMMON + (o.inst ? 'varying float vShade; varying vec4 vI; varying vec3 vBand;\n' : '') + (o.head || '') + f;
+    f = FRAG_COMMON + BOUNCE(EDGE) + (o.inst ? 'varying float vShade; varying vec4 vI; varying vec3 vBand;\n' : '') + (o.head || '') + f;
     if (o.lod) f = R(f, '#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n{ float dz = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * .998 + .001; if (${{ hero: 'dz < vBand.x', near: 'dz >= vBand.x || dz < vBand.y', mid: 'dz >= vBand.y || dz < vBand.z', flat: 'dz >= vBand.z' }[o.lod]}) discard; }`);
     if (o.leaf) {
       f = R(f, '#include <alphatest_fragment>', `{ vec2 tx = vMapUv * 2048.; float lod = .5 * log2(max(dot(dFdx(tx), dFdx(tx)), dot(dFdy(tx), dFdy(tx)))), cut = diffuseColor.a;
@@ -111,7 +112,7 @@ function patch(mat, o) {                      // o: { inst, leaf, frag, vert, no
     L = `vec3 sunSeen = vec3(0.); vec2 baked = bakedShade(vW, ${o.self || '0.'}); float castFade = smoothstep(uCastR - 9., uCastR - 1., distance(vW.xz, uCastC.xz));\n` + L;
     f = R(f, '#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#ifdef USE_SHADOWMAP\n' + SHADOW.replace(/TAPS/g, TAPS) + '#endif\n');
     f = R(f, '#include <lights_fragment_begin>', L);
-    f = R(f, '#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= mix(.46, 1.06, baked.g) ${o.occlude ? '* ' + o.occlude : o.inst ? '* mix(.55, 1., vShade)' : ''};${o.occlude ? ` reflectedLight.directDiffuse *= mix(.55, 1., ${o.occlude});` : ''}`);
+    f = R(f, '#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= mix(.46, 1.06, baked.g) ${o.occlude ? '* ' + o.occlude : o.inst ? '* mix(.55, 1., vShade)' : ''};${o.occlude ? ` reflectedLight.directDiffuse *= mix(.55, 1., ${o.occlude});` : ''}\nreflectedLight.indirectDiffuse += diffuseColor.rgb * .3183 * bounce(vW, worldN(normal));`);
     f = R(f, '#include <opaque_fragment>', `${surface(o)}${o.post || ''}\noutgoingLight = hazeOver(outgoingLight, vW);\n#include <opaque_fragment>`);
     s.vertexShader = v; s.fragmentShader = f;
   };
@@ -158,7 +159,8 @@ export async function createWoods(renderer, { map, quality = 'phone', base = './
   const splat = new THREE.CanvasTexture(sc); splat.flipY = false; splat.anisotropy = 4; U.uSplat.value = splat;
   const SH = quality === 'phone' ? 1536 : 2048, hc = canvas(SH), hx = hc.getContext('2d'), shadeTex = new THREE.CanvasTexture(hc); shadeTex.flipY = false; U.uShadeMap.value = shadeTex;
   const dense = { loblolly: .5, plantation: .42, whiteoak: .42, redoak: .32, hickory: .26, beech: .55, wateroak: .6, sweetgum: .33, sycamore: .25, snag: .02, sapling: .16, holly: .4, cedar: .5, youngpine: .36 };
-  function bakeShade(sun) {                   // red = how much sun reaches the ground, green = how open the sky is
+  const hillGrid = () => { const n = 180; const a = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) a[j * n + i] = map._raw((i + .5) / n * MAPSIZE - EDGE, (j + .5) / n * MAPSIZE - EDGE); return a };
+  let air = null; function bakeShade(sun) {                   // red = how much sun reaches the ground, green = how open the sky is
     const k = SH / MAPSIZE, sxx = -sun.x / Math.max(sun.y, .12), szz = -sun.z / Math.max(sun.y, .12); hx.globalCompositeOperation = 'source-over'; hx.fillStyle = '#fff'; hx.fillRect(0, 0, SH, SH); hx.globalCompositeOperation = 'multiply';
     const ang = Math.atan2(szz, sxx), stretch = Math.hypot(sxx, szz);
     for (const t of map.trees) {
@@ -169,11 +171,11 @@ export async function createWoods(renderer, { map, quality = 'phone', base = './
       if (t.r > .09) { hx.fillStyle = 'rgb(255,120,255)'; hx.beginPath(); hx.arc(x, z, Math.max(.7, (t.r + .45) * k), 0, 7); hx.fill(); hx.strokeStyle = 'rgb(105,255,255)'; hx.lineWidth = Math.max(.7, t.r * 2.2 * k); hx.beginPath(); hx.moveTo(x, z); hx.lineTo(x + sxx * cy * k, z + szz * cy * k); hx.stroke() }
     }
     { // hills: walk from each point toward the sun and see if ground rises in the way
-      const n = 180, hl = bakeShade.c ||= canvas(n), hq = hl.getContext('2d'), im = hq.createImageData(n, n), H = bakeShade.h ||= (() => { const a = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) a[j * n + i] = map._raw((i + .5) / n * MAPSIZE - EDGE, (j + .5) / n * MAPSIZE - EDGE); return a })(), st = MAPSIZE / n, hm = Math.hypot(sun.x, sun.z) || 1, ux = sun.x / hm, uz = sun.z / hm, rise = sun.y / hm * st;
+      const n = 180, hl = bakeShade.c ||= canvas(n), hq = hl.getContext('2d'), im = hq.createImageData(n, n), H = bakeShade.h ||= hillGrid(), st = MAPSIZE / n, hm = Math.hypot(sun.x, sun.z) || 1, ux = sun.x / hm, uz = sun.z / hm, rise = sun.y / hm * st;
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const h0 = H[j * n + i] + .8; let v = 1; for (let q = 1; q < 48; q++) { const a = i + ux * q, b = j + uz * q; if (a < 0 || b < 0 || a > n - 1 || b > n - 1) break; const x = Math.floor(a), y = Math.floor(b), k1 = Math.min(n - 1, x + 1), k2 = Math.min(n - 1, y + 1), fx = a - x, fy = b - y, g = (H[y * n + x] * (1 - fx) + H[y * n + k1] * fx) * (1 - fy) + (H[k2 * n + x] * (1 - fx) + H[k2 * n + k1] * fx) * fy; v = Math.min(v, 1 - (g - h0 - rise * q) / (.35 + q * .06)); if (v <= 0) break } const o = (j * n + i) * 4; im.data[o] = 255 * Math.max(0, Math.min(1, v)); im.data[o + 2] = im.data[o]; im.data[o + 1] = im.data[o + 3] = 255 }
       hq.putImageData(im, 0, 0); hx.imageSmoothingEnabled = true; hx.imageSmoothingQuality = 'high'; hx.drawImage(hl, 0, 0, SH, SH);
     }
-    hx.globalCompositeOperation = 'source-over'; shadeTex.needsUpdate = true;
+    hx.globalCompositeOperation = 'source-over'; shadeTex.needsUpdate = true; air?.bake();
   }
   onProgress(.56, 'Shaping the hills'); await breathe();
 
@@ -409,6 +411,8 @@ export async function createWoods(renderer, { map, quality = 'phone', base = './
   const twin = (o, m, sc) => { const q = new THREE.Mesh(o.userData.hit || o.geometry, m); q.matrixAutoUpdate = false; q.matrix.copy(o.matrixWorld); q.matrixWorld.copy(o.matrixWorld); q.matrixWorldAutoUpdate = false; sc.add(q); return q }, fineStill = casters.map(o => twin(o, fmStill, fineScene)), wideStill = casters.map(o => twin(o, cmStill, castScene));
   const look = createLook(renderer, { quality }), lm = new THREE.Vector3(), bias01 = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
 
+  air = createAir({ renderer, map, U, common: FRAG_COMMON, camp, quality, edge: EDGE, heights: bakeShade.h ||= hillGrid(), look }); group.add(...air.meshes);
+
   // ---------- per-frame work ----------
   const dir = new THREE.Vector3(), ball = new THREE.Sphere(), wideView = new THREE.PerspectiveCamera(), PV = new THREE.Matrix4(), fr = new THREE.Frustum();
   // what the camera can see, widened a little so it stays good for a small turn. `n` goes up each time it is worked out again.
@@ -462,11 +466,11 @@ export async function createWoods(renderer, { map, quality = 'phone', base = './
   // after a jump both maps are redrawn before anything is shown; walking redraws them a slice a frame
   function update(cam, seconds, away) {      // away: the camera has left the player for a moment, so keep the player's shadow maps
     const creekDt = Math.max(0, Math.min(.1, seconds - U.uTime.value)); { const dt = creekDt; grass.uPx.value = Math.tan(cam.fov * Math.PI / 360) * 2 / (cam.userData.lines || renderer.domElement.height); grass.update(dt) } U.uTime.value = seconds; cam.updateMatrixWorld(); U.uEye.value.copy(cam.position); creek.update(creekDt); const e = cam.position, jump = !castAt || !fineAt || Math.hypot(e.x - castAt[0], e.z - castAt[1]) > CASTR * .8 || Math.hypot(e.x - fineAt[0], e.z - fineAt[1]) > Q.ring * 1.1;
-    U.uHero.value.set(Q.hero - 1.2, Q.hero); if (lookAround(cam)) sortTrees(e); if (away) cover(cam); else if (jump) { wide.job = fine.job = null; cover(cam, true); fineShadows(cam, true); castShadows(cam, true) } else { cover(cam); fineShadows(cam); if (fine.job) run(fine); else { castShadows(cam); if (wide.job) run(wide) } } camp.update(cam, seconds);
+    U.uHero.value.set(Q.hero - 1.2, Q.hero); if (lookAround(cam)) sortTrees(e); if (away) cover(cam); else if (jump) { wide.job = fine.job = null; cover(cam, true); fineShadows(cam, true); castShadows(cam, true) } else { cover(cam); fineShadows(cam); if (fine.job) run(fine); else { castShadows(cam); if (wide.job) run(wide) } } camp.update(cam, seconds); air.update(cam, creekDt);
   }
   setTime('morning'); onProgress(1, 'Ready');
   // up to six walkers bend the plants near them: woods.push(i, x, y, z, reach). woods.ripple(x, z, size) rings the creek
   let ringN = 0; const push = (i, x, y, z, r) => { const p = U.uPush.value[i]; if (r > 0 && (Math.abs(p.x - x) > .04 || Math.abs(p.z - z) > .04)) { grass.tread(x, z, r * .42, .9); creek.wade(p.x, p.z, x, z) } p.set(x, y, z, r) }, ripple = (x, z, k = 1) => { if (!creek.drop(x, z, .08 + .06 * k, .125 * k)) U.uRings.value[ringN++ % 5].set(x, z, U.uTime.value, k) };
-  return { look, grass, creek, group, sun, sky, fog, map, skin, tone, base: day, push, ripple, cast(o) { o.updateMatrixWorld(true); const f = twin(o, fmStill, fineScene), w = twin(o, cmStill, castScene); fineStill.push(f); wideStill.push(w); for (const q of [f, w]) { if (!o.matrixWorld.elements[12] && o.geometry.boundingSphere) q.userData.mid = o.geometry.boundingSphere.center } }, windAt: 0, get haze() { return haze }, casters: { fine: fineScene, wide: castScene }, zenith: skyMat.uniforms.uZen.value, setTime, get time() { return time }, update, quality: Q, shade: hc, solids, camp, shapes, uniforms: U, patch, FRAG_COMMON, textures: T, get jobs() { return [wide.job?.steps.length || 0, fine.job?.steps.length || 0] },
-    get detail() { return 1 / detail }, set detail(k) { detail = 1 / k; view.stale = true } };                    // detail below 1 brings the simpler models closer
+  const woods = { look, grass, creek, air, group, sun, sky, fog, map, skin, tone, base: day, push, ripple, cast(o) { o.updateMatrixWorld(true); const f = twin(o, fmStill, fineScene), w = twin(o, cmStill, castScene); fineStill.push(f); wideStill.push(w); for (const q of [f, w]) { if (!o.matrixWorld.elements[12] && o.geometry.boundingSphere) q.userData.mid = o.geometry.boundingSphere.center } }, windAt: 0, get haze() { return haze }, casters: { fine: fineScene, wide: castScene }, zenith: skyMat.uniforms.uZen.value, setTime, get time() { return time }, update, quality: Q, shade: hc, solids, camp, shapes, uniforms: U, patch, FRAG_COMMON, textures: T, get jobs() { return [wide.job?.steps.length || 0, fine.job?.steps.length || 0] },
+    get detail() { return 1 / detail }, set detail(k) { detail = 1 / k; view.stale = true } }; return woods;                    // detail below 1 brings the simpler models closer
 }
