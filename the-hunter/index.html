@@ -42,7 +42,8 @@ button:focus-visible,canvas:focus-visible{outline:3px solid var(--orange);outlin
 /* looking through the sight: only the sight, Fire and Aim stay */
 #hud .top,#hint,#track,#down{transition:opacity .15s}#hud[data-aim] .top,#hud[data-aim] #hint,#hud[data-aim] #track,#hud[data-aim] #down{opacity:0!important;pointer-events:none}#hud[data-aim] .top>*,#hud[data-aim] #down{pointer-events:none}
 #hud[data-scope] #say{left:max(14px,var(--sl));top:auto;bottom:max(18px,var(--sb));transform:none;text-align:left;max-width:calc(50cqw - 50cqh)}
-#hud[data-film]>*:not(#xray):not(#say){visibility:hidden}#xray{position:absolute;left:max(20px,var(--sl));bottom:max(18px,var(--sb));margin:0;padding:0;list-style:none;pointer-events:none;font-size:17px;line-height:1.25;font-weight:600;color:var(--dim);text-shadow:0 1px 4px #000,0 0 12px #000}#xray li{animation:partin .22s ease-out}#xray .big{font-size:26px;font-weight:700;color:var(--cream)}@keyframes partin{from{opacity:0;transform:translateX(-14px)}}
+#fly{position:absolute;right:max(20px,var(--sr));bottom:max(18px,var(--sb));text-align:right;pointer-events:none;color:var(--cream);font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000,0 0 12px #000}#fly b{display:block;font-size:26px;line-height:1.15}#fly span{display:block;font-size:17px;line-height:1.3;color:var(--dim);font-weight:600}
+#hud[data-film]>*:not(#xray):not(#say):not(#fly){visibility:hidden}#xray{position:absolute;left:max(20px,var(--sl));bottom:max(18px,var(--sb));margin:0;padding:0;list-style:none;pointer-events:none;font-size:17px;line-height:1.25;font-weight:600;color:var(--dim);text-shadow:0 1px 4px #000,0 0 12px #000}#xray li{animation:partin .22s ease-out}#xray .big{font-size:26px;font-weight:700;color:var(--cream)}@keyframes partin{from{opacity:0;transform:translateX(-14px)}}
 #zoom{position:absolute;right:max(16px,var(--sr));top:max(14px,var(--st));width:52px;height:min(210px,calc(100cqh - 150px));border-radius:26px;background:rgba(43,26,16,.82);touch-action:none;cursor:pointer}#zoom i{position:absolute;left:25px;top:22px;bottom:22px;width:2px;background:#f3dfae66}#zoom b{position:absolute;left:4px;width:44px;height:36px;margin-top:-18px;border-radius:18px;background:var(--cream);color:var(--deep);font-weight:700;font-size:16px;line-height:36px;text-align:center}
 /* tally card */
 #hud:has(~#card:not([hidden]))>*{visibility:hidden}
@@ -56,7 +57,7 @@ button:focus-visible,canvas:focus-visible{outline:3px solid var(--orange);outlin
 <div id="dot" hidden></div><div id="red" hidden></div><div id="tag" hidden></div>
 <div id="hud" hidden>
 <div class="top"><div id="where"></div><div class="right"><button id="gunbtn">Lower rifle</button><button id="mapbtn">Map</button><button id="menubtn">Menu</button></div></div>
-<div id="track" hidden><i></i><span></span></div><div id="say" role="status"></div><ol id="xray"></ol>
+<div id="track" hidden><i></i><span></span></div><div id="say" role="status"></div><ol id="xray"></ol><div id="fly" hidden><span></span><b></b><span></span></div>
 <div id="stick"><i></i></div><p id="hint"></p><button id="down" hidden>Climb down</button>
 <div id="zoom" role="slider" tabindex="0" aria-label="Scope zoom" aria-orientation="vertical" hidden><i></i><b></b></div>
 <div id="trig"><button id="aim" aria-pressed="false">Aim</button><button id="fire">Fire</button></div>

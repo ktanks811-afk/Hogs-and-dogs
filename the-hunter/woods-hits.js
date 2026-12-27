@@ -35,7 +35,7 @@ export class Hits {
     for (const q of caps) { const t = rayCapsule(lo, ld, q, 0, best); if (t < best) { best = t; hit = q } }
     if (side < reach * .75 && y > T.h * K.clear && y < T.h) out.leaves.push({ t: along / hl, at: [o[0] + d[0] * along / hl, o[1] + d[1] * along / hl, o[2] + d[2] * along / hl], tree: T });
     if (!hit) return; const p = lo.map((v, i) => v + ld[i] * best), b = [hit[4] - hit[0], hit[5] - hit[1], hit[6] - hit[2]], u = ((p[0] - hit[0]) * b[0] + (p[1] - hit[1]) * b[1] + (p[2] - hit[2]) * b[2]) / (b[0] ** 2 + b[1] ** 2 + b[2] ** 2), n = p.map((v, i) => v - hit[i] - b[i] * u), l = Math.hypot(...n) || 1;
-    out.t = best / k; out.what = 'bark'; out.tree = T; out.level = hit[8]; out.n = [(c * n[0] + s * n[2]) / l, n[1] / l, (-s * n[0] + c * n[2]) / l];
+    out.t = best / k; out.what = 'bark'; out.thick = 2 * T.s * (hit[3] + (hit[7] - hit[3]) * Math.min(1, Math.max(0, u))); out.tree = T; out.level = hit[8]; out.n = [(c * n[0] + s * n[2]) / l, n[1] / l, (-s * n[0] + c * n[2]) / l];
   }
   _rock(q, o, d, out) {                      // a squashed ball that fits the rock
     const r = [q.s * .88, q.s * .55, q.s * .76], c = Math.cos(q.a), s = Math.sin(q.a), X = o[0] - q.x, Y = o[1] - q.y - q.s * .05, Z = o[2] - q.z, p = [(c * X - s * Z) / r[0], Y / r[1], (s * X + c * Z) / r[2]], e = [(c * d[0] - s * d[2]) / r[0], d[1] / r[1], (s * d[0] + c * d[2]) / r[2]];

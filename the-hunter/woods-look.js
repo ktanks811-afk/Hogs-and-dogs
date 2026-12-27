@@ -36,8 +36,12 @@ export function createLook(renderer, { quality = 'phone' } = {}) {
   const mEye = mat(`uniform sampler2D t, old; uniform float dt, first; void main() { vec4 was = clamp(texture2D(old, vec2(.5)), -11., 5.); float s = 0., n = 0., mid = was.r; if (first > .5) { mid = 0.; for (int i = 0; i < 16; i++) for (int j = 0; j < 10; j++) mid += log2(max(dot(texture2D(t, (vec2(i, j) + .5) / vec2(16., 10.)).rgb, vec3(.2126, .7152, .0722)), .0004)) / 160.; }
     for (int i = 0; i < 16; i++) for (int j = 0; j < 10; j++) { vec2 p = (vec2(i, j) + .5) / vec2(16., 10.); float l = log2(max(dot(texture2D(t, p).rgb, vec3(.2126, .7152, .0722)), .0004)), o = l - mid, w = (1.3 - length(p - vec2(.5, .42))) / (1. + (o > 0. ? .30 : .14) * o * o); s += l * w; n += w; }
     float now = clamp(s / n, -11., 5.); vec2 k = first > .5 ? vec2(1.) : 1. - exp(-dt * (now > was.r ? vec2(4.5, 1.1) : vec2(1.3, .28))); gl_FragColor = vec4(mix(was.rg, vec2(now), k), now, 1.); }`, { t: V(null), old: V(null), dt: V(0), first: V(1) });
-  const G = { t: V(scene.texture), bloom: V(null), eye: V(null), ev: V(0), key: V(.18), white: V(new THREE.Vector3()), con: V(1), sat: V(1), vib: V(0), lift: V(new THREE.Vector3()), gain: V(new THREE.Vector3()), glow: V(0), vig: V(0), seed: V(0), aspect: V(1), night: V(0), hit: V(new THREE.Vector3(.5, .5, 0)), px: V(new THREE.Vector2()), crisp: V(quality === 'phone' ? .22 : .16) };
-  const mFilm = mat(/* glsl */`uniform sampler2D t, bloom, eye; uniform float ev, key, con, sat, vib, glow, vig, seed, aspect, crisp, night; uniform vec3 white, lift, gain, hit; uniform vec2 px;
+  const G = { t: V(scene.texture), bloom: V(null), eye: V(null), ev: V(0), key: V(.18), white: V(new THREE.Vector3()), con: V(1), sat: V(1), vib: V(0), lift: V(new THREE.Vector3()), gain: V(new THREE.Vector3()), glow: V(0), vig: V(0), seed: V(0), aspect: V(1), night: V(0), hit: V(new THREE.Vector3(.5, .5, 0)), px: V(new THREE.Vector2()), crisp: V(quality === 'phone' ? .22 : .16), airA: V(new THREE.Vector4()), airB: V(new THREE.Vector4()), airC: V(new THREE.Vector4()) };
+  look.air = { k: 0, t: 0, nose: new THREE.Vector2(), up: new THREE.Vector2(), dn: new THREE.Vector2(), tail: new THREE.Vector2(), end: new THREE.Vector2() };      // where a bullet's pressure waves are on screen (bullet-film.js)
+  const mFilm = mat(/* glsl */`uniform sampler2D t, bloom, eye; uniform float ev, key, con, sat, vib, glow, vig, seed, aspect, crisp, night; uniform vec3 white, lift, gain, hit; uniform vec2 px; uniform vec4 airA, airB, airC;
+    // light bends where the air is squeezed: across the two edges of the wave, and in the churned air behind the bullet
+    vec2 edge(vec2 p, vec2 a, vec2 b, float w) { vec2 d = b - a; float L = length(d) + 1e-5; d /= L; vec2 q = p - a; float s = dot(q, d), y = d.x * q.y - d.y * q.x, g = y / (w * (1. + s / L)); return vec2(-d.y, d.x) * g * exp(-g * g) * step(0., s) * smoothstep(1.6, .1, s / L) * w; }
+    vec2 bent(vec2 p0) { vec2 k = vec2(aspect, 1.), p = p0 * k, n = airA.xy * k, o = (edge(p, n, airA.zw * k, .010) + edge(p, n, airB.xy * k, .010)) * 1.5, a = airB.zw * k, d = airC.xy * k - a; float L = length(d) + 1e-5; d /= L; float s = dot(p - a, d) / L, y = d.x * (p - a).y - d.y * (p - a).x, w = .012 + .030 * s, m = exp(-y * y / (w * w)) * step(0., s) * smoothstep(1.7, .2, s); o += m * .0075 * vec2(sin(s * 31. + airC.w * 47. + y * 260.), cos(s * 27. + airC.w * 53. - y * 310.)); return o / k * airC.z; }
     const vec3 Y = vec3(.2126, .7152, .0722);
     // ACES: sRGB to the wide AP1 space, the reference rendering and output fits, and back
     const mat3 IN = mat3(.59719, .07600, .02840, .35458, .90834, .13383, .04823, .01566, .83777), OUT = mat3(1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602);
@@ -46,8 +50,8 @@ export function createLook(renderer, { quality = 'phone' } = {}) {
     vec3 aces(vec3 c) { return clamp(OUT * fit(squeeze(max(IN * c, 0.)) / .6), 0., 1.); }
     float rnd(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + seed) * 43758.5453); }
     void main() {
-      vec3 c = clamp(texture2D(t, u).rgb, 0., 200.); if (!(c.r + c.g + c.b < 1000.)) c = vec3(0.);
-      { vec3 a = texture2D(t, u + vec2(px.x, 0.)).rgb, b = texture2D(t, u - vec2(px.x, 0.)).rgb, d = texture2D(t, u + vec2(0., px.y)).rgb, e = texture2D(t, u - vec2(0., px.y)).rgb; vec3 lo = min(c, min(min(a, b), min(d, e))), hi = max(c, max(max(a, b), max(d, e))); c = clamp(c + (c - (a + b + d + e) * .25) * crisp * 2., lo, hi); }
+      vec2 uu = u; if (airC.z > .01) uu += bent(u); vec3 c = clamp(texture2D(t, uu).rgb, 0., 200.); if (!(c.r + c.g + c.b < 1000.)) c = vec3(0.);
+      { vec3 a = texture2D(t, uu + vec2(px.x, 0.)).rgb, b = texture2D(t, uu - vec2(px.x, 0.)).rgb, d = texture2D(t, uu + vec2(0., px.y)).rgb, e = texture2D(t, uu - vec2(0., px.y)).rgb; vec3 lo = min(c, min(min(a, b), min(d, e))), hi = max(c, max(max(a, b), max(d, e))); c = clamp(c + (c - (a + b + d + e) * .25) * crisp * 2., lo, hi); }
       if (hit.z > .01) { vec3 b = c; for (int i = 1; i < 7; i++) b += min(texture2D(t, mix(u, hit.xy, float(i) * .011 * hit.z)).rgb, 24.); c = mix(c, b / 7., .85); }
       c = mix(c, texture2D(bloom, u).rgb, glow);
       vec2 ad = texture2D(eye, vec2(.5)).rg; float seen = mix(ad.r, ad.g, .4), stops = clamp((log2(key) - seen) * .60, -1.5, 1.2); c *= exp2(ev + stops);
@@ -67,7 +71,7 @@ export function createLook(renderer, { quality = 'phone' } = {}) {
   look.impact = (x, y, k = 1) => { G.hit.value.set(x, y, k); struck = STRIKE };
   look.jump = () => { fresh = 2 };                                           // after a teleport, adjust at once
   look.render = (sc, c, dt = .016) => {
-    G.ev.value = grade.ev + (look.dim || 0);
+    G.ev.value = grade.ev + (look.dim || 0); { const A = look.air; G.airA.value.set(A.nose.x, A.nose.y, A.up.x, A.up.y); G.airB.value.set(A.dn.x, A.dn.y, A.tail.x, A.tail.y); G.airC.value.set(A.end.x, A.end.y, A.k, A.t) }
     if (struck > 0) { struck -= dt; if (struck <= 0) { struck = 0; G.hit.value.z = 0 } else if (struck < STRIKE - .02) G.hit.value.z *= .55 } size(); if (z.x !== scene.width || z.y !== scene.height) look.setSize(); renderer.setRenderTarget(scene); renderer.render(sc, c); const sh = renderer.shadowMap.needsUpdate; renderer.shadowMap.needsUpdate = false;
     for (let i = 0; i < LV; i++) { const f = i ? down[i - 1] : scene; mDown.uniforms.t.value = f.texture; mDown.uniforms.px.value.set(1 / f.width, 1 / f.height); mDown.uniforms.first.value = i ? 0 : 1; pass(mDown, down[i]) }
     for (let i = LV - 2; i >= 0; i--) { const b = i === LV - 2 ? down[LV - 1] : up[i + 1]; mUp.uniforms.t.value = down[i].texture; mUp.uniforms.b.value = b.texture; mUp.uniforms.px.value.set(1 / b.width, 1 / b.height); pass(mUp, up[i]) }
