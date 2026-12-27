@@ -1,0 +1,203 @@
+{
+ "note": "find = how many of 1,000 deer; coats.oneIn = chance in the game; coats.wild = real life. Both game numbers are starting points.",
+ "coats": {
+  "natural": {
+   "name": "Natural",
+   "oneIn": 1,
+   "wild": "almost every deer"
+  },
+  "piebald": {
+   "name": "Piebald",
+   "oneIn": 100,
+   "wild": "about 1 in 1,000"
+  },
+  "white": {
+   "name": "All white",
+   "oneIn": 400,
+   "wild": "under 1 in 100"
+  },
+  "albino": {
+   "name": "Albino",
+   "oneIn": 1000,
+   "wild": "about 1 in 30,000"
+  }
+ },
+ "deer": [
+  {
+   "id": "buck-spike",
+   "sex": "buck",
+   "name": "Spike",
+   "age": "1½ years",
+   "years": 1.5,
+   "size": 0.96,
+   "antlers": 0.3,
+   "weightLb": 127,
+   "shoulderIn": 34.3,
+   "find": 140,
+   "points": 2,
+   "insideSpreadIn": 4.7,
+   "beamIn": 5.0,
+   "rackScore": 28
+  },
+  {
+   "id": "buck-yearling",
+   "sex": "buck",
+   "name": "Yearling fork",
+   "age": "1½ years",
+   "years": 1.5,
+   "size": 1.0,
+   "antlers": 0.3,
+   "weightLb": 144,
+   "shoulderIn": 35.7,
+   "find": 170,
+   "points": 5,
+   "insideSpreadIn": 9.5,
+   "beamIn": 10.2,
+   "rackScore": 50
+  },
+  {
+   "id": "buck-eight",
+   "sex": "buck",
+   "name": "Eight-point",
+   "age": "3½ years",
+   "years": 3.5,
+   "size": 1.05,
+   "antlers": 0.7,
+   "weightLb": 189,
+   "shoulderIn": 38.0,
+   "find": 100,
+   "points": 8,
+   "insideSpreadIn": 15.1,
+   "beamIn": 18.7,
+   "rackScore": 110
+  },
+  {
+   "id": "buck-wide",
+   "sex": "buck",
+   "name": "Wide eight",
+   "age": "4½ years",
+   "years": 4.5,
+   "size": 1.08,
+   "antlers": 0.7,
+   "weightLb": 221,
+   "shoulderIn": 39.4,
+   "find": 40,
+   "points": 8,
+   "insideSpreadIn": 23.2,
+   "beamIn": 22.3,
+   "rackScore": 132
+  },
+  {
+   "id": "buck-tall",
+   "sex": "buck",
+   "name": "Tall ten",
+   "age": "4½ years",
+   "years": 4.5,
+   "size": 1.07,
+   "antlers": 0.7,
+   "weightLb": 213,
+   "shoulderIn": 38.9,
+   "find": 30,
+   "points": 10,
+   "insideSpreadIn": 13.7,
+   "beamIn": 20.6,
+   "rackScore": 145
+  },
+  {
+   "id": "buck-mature",
+   "sex": "buck",
+   "name": "Heavy ten",
+   "age": "5½ years",
+   "years": 5.5,
+   "size": 1.1,
+   "antlers": 1,
+   "weightLb": 257,
+   "shoulderIn": 40.5,
+   "find": 25,
+   "points": 10,
+   "insideSpreadIn": 17.7,
+   "beamIn": 22.0,
+   "rackScore": 154
+  },
+  {
+   "id": "buck-record",
+   "sex": "buck",
+   "name": "Record twelve",
+   "age": "6½ years",
+   "years": 6.5,
+   "size": 1.17,
+   "antlers": 1,
+   "weightLb": 310,
+   "shoulderIn": 43.1,
+   "find": 2,
+   "points": 12,
+   "insideSpreadIn": 24.3,
+   "beamIn": 28.2,
+   "rackScore": 210
+  },
+  {
+   "id": "buck-legend",
+   "sex": "buck",
+   "name": "Record non-typical",
+   "age": "7½ years",
+   "years": 7.5,
+   "size": 1.15,
+   "antlers": 1,
+   "weightLb": 294,
+   "shoulderIn": 42.3,
+   "find": 1,
+   "points": 22,
+   "insideSpreadIn": 22.5,
+   "beamIn": 25.7,
+   "rackScore": 228
+  },
+  {
+   "id": "doe-young",
+   "sex": "doe",
+   "name": "Young doe",
+   "age": "1½ years",
+   "years": 1.5,
+   "size": 0.92,
+   "antlers": 0,
+   "weightLb": 109,
+   "shoulderIn": 32.8,
+   "find": 200
+  },
+  {
+   "id": "doe-adult",
+   "sex": "doe",
+   "name": "Adult doe",
+   "age": "3½ years",
+   "years": 3.5,
+   "size": 1.0,
+   "antlers": 0,
+   "weightLb": 143,
+   "shoulderIn": 35.7,
+   "find": 230
+  },
+  {
+   "id": "doe-old",
+   "sex": "doe",
+   "name": "Big old doe",
+   "age": "7½ years",
+   "years": 7.5,
+   "size": 1.05,
+   "antlers": 0,
+   "weightLb": 174,
+   "shoulderIn": 37.6,
+   "find": 60
+  },
+  {
+   "id": "doe-record",
+   "sex": "doe",
+   "name": "Record doe",
+   "age": "6½ years",
+   "years": 6.5,
+   "size": 1.13,
+   "antlers": 0,
+   "weightLb": 223,
+   "shoulderIn": 40.5,
+   "find": 2
+  }
+ ]
+}
