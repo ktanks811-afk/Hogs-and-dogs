@@ -72,6 +72,9 @@ export async function createDeer({ scene, cam, woods, map, phone, sound, random 
   // every deer near enough hears the shot; most run, the rest stand and stare
   D.heard = ([x, , z], loud, miss) => { for (const a of [...herd.deer]) { const d = Math.hypot(a.x - x, a.z - z), m = miss ? Math.hypot(a.x - miss[0], a.z - miss[2]) : 99; if (a.fleeing > 0 || a.struck?.run) continue; if (m < 7 || d < 95 * loud) setTimeout(() => { if (!a.down && !(a.fleeing > 0) && herd.deer.includes(a)) herd.alarm(a, m < 7 && d > 95 * loud ? { x: miss[0], z: miss[2] } : { x, z }) }, d / 343 * 1000 + random() * 500); else if (d < 190 * loud) a.wary = Math.max(a.wary, .5) } };
 
+  // a call blown or rattled by the hunter: who is near, and what they make of it. onanswer(deer, 'come' | 'look' | 'off' | 'run')
+  D.called = (what, onanswer) => herd.called(what, onanswer);
+
   // ---------- going down ----------
   // The walking system lets go and physics takes the body from the exact pose and speed it had.
   function collapse(a, instant, h) {

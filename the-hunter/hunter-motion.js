@@ -95,6 +95,11 @@ export class HunterMotion {
     if (E.work === 'pump' && at(PUMP)) { this.cyc = 0; this.onpart?.('rack'); } if (E.work === 'break') { if (E.t < OPEN) this.cyc = this.gun.cycle * SHUT; if (at(OPEN + this.gun.cycle * (.84 - SHUT))) this.onpart?.('shut'); }
     if (E.t >= E.end) { this.eq = null; this.racked = 0; }
   }
+  // ---- something other than the gun in a hand: h.take({ group, Left: { node, grip }, Right: { node, grip }, both }); h.drop(). grip as in #grips, in the node's own space.
+  // The group rides in hunter space and moves itself; the hand stays on its node. The gun waits in the right hand, or goes away below when both hands (or a bow's left hand) are needed, or away is set
+  take(T) { this.drop(true); for (const [i, s] of [[0, 'Left'], [1, 'Right']]) if (T[s]) T[s].g ||= this.#close(this.arms[i], T[s].grip); this.tool = T; T.gone = false; this.root.add(T.group); }
+  drop(now) { const T = this.tool; if (!T) return; T.gone = true; if (now) { T.group.removeFromParent(); this.tool = null; this.tk = 0; } }
+  #tool(dt) { const T = this.tool, on = T && !T.gone ? 1 : 0, low = this.away || (on && (T.both || this.gun.type === 'bow')) ? 1 : 0; this.tk = clamp((this.tk || 0) + (on ? dt / .42 : -dt / .24), 0, 1); this.st = !T && this.away ? 1 : clamp((this.st || 0) + (low ? dt / .28 : -dt / .30), 0, 1); if (T && T.gone && !this.tk) this.drop(true); }
   // the view turned by this much (radians): the rifle follows late, and a heavy one later
   turnBy(yaw, pitch) { const f = this.feel, k = .55 * (this.gun.heft || 1) * this.calm; f.yaw.x = clamp(f.yaw.x - yaw * k, -.16, .16); f.pitch.x = clamp(f.pitch.x + pitch * k, -.12, .12); }
   jolt(push, roll) { const f = this.feel, c = this.calm; f.push.kick(push * c); f.roll.kick(roll * c); }
@@ -184,6 +189,7 @@ export class HunterMotion {
   }
   // ---- helpers that set a bone from a pose in hunter space
   #world(n) { const b = this.b[n]; const p = V(), q = new Quaternion(); m4.copy(this.inv).multiply(b.matrixWorld).decompose(p, q, V()); return { p, q }; }
+  #world2(o) { const p = V(), q = new Quaternion(); m4.copy(this.inv).multiply(o.matrixWorld).decompose(p, q, V()); return { p, q }; }
   #turn(n, q) { const r = this.rest[n]; this.b[n].quaternion.copy(r.lq).multiply(r.q.clone().invert().multiply(q).multiply(r.q)); }
   #setQ(n, q) { const pq = this.#world(this.b[n].parent.name).q; this.b[n].quaternion.copy(pq.invert().multiply(q)); this.b[n].updateMatrixWorld(true); }
   #limb(A, S, H, pole) { // two bones: where the elbow or knee goes
@@ -205,7 +211,7 @@ export class HunterMotion {
   }
 
   cycleAction() { if (this.busy || this.gun.action === 'semi') return false; this.cyc = 0; return true; }
-  get busy() { return this.cyc < this.gun.cycle || !!this.re || !!this.eq; }
+  get busy() { return this.cyc < this.gun.cycle || !!this.re || !!this.eq || !!this.tool; }
   update(dt) {
     dt = this.dt = Math.min(dt, 0.05); this.t += dt; this.shot += dt; const pc = this.cyc; this.cyc += dt; const cl = this.gun.cycle; if (this.gun.action === 'semi' ? this.shot > .12 : pc < cl * .6 && this.cyc >= cl * .6) { this.loaded = !this.gun.cap || this.left > 0; this.rounds = this.gun.shots || 1; }
     this.#equip(dt); this.#reload(dt); this.locked = this.gun.cap && this.gun.action === 'semi' && (this.re ? this.re.empty && this.re.t < 1.30 : this.left < 1 && this.shot > .03) ? 1 : 0;
@@ -223,6 +229,7 @@ export class HunterMotion {
     const a = smooth(0, 1, this.a), br = Math.sin(t * 1.55), ph = this.phase * 2 * Math.PI, k = this.kick * smooth(0, .05, this.shot);
     if (!this.fp) this.#body(a, br, ph, w, k);
     else this.b.Hips.position.copy(this.rest.Hips.lp).add(this.gun.type === 'bow' ? V(-.03 * a, -.05 + .03 * a, .27 + .02 * a) : this.gun.type === 'pistol' ? V(.02 - .04 * a, -.05 + .05 * a, .20 + .03 * a) : this.gun.action === 'pump' ? V(-.02, -.05 + .05 * a, .33 - .15 * a) : V(.02, -.05 + .05 * a, .27 - .13 * a)); // out of view, so the arms can sit where they look best
+    if (this.fp) { this.#tool(dt); if (this.tk) this.b.Hips.position.lerp(V(0, -.03, .17).add(this.rest.Hips.lp), smooth(0, 1, this.tk) * (this.tool?.both || this.st > .5 ? 1 : .45)); }
     this.root.updateMatrixWorld(true);
     this.#hold(a, br, ph, w, k);
     this.#blink(dt);
@@ -284,6 +291,7 @@ export class HunterMotion {
       qa = euler(-.0 - .085 * k + br * .002, .0, .0); pa = eye.right.clone().add(V(0, -sc, .080 - E)); pa.z -= .034 * k;
       p.lerp(pa, a); q.slerp(qa, a); if (work) { p.y -= .015 * work; q.multiply(euler(-.05 * work, 0, .16 * work)); }
     }
+    const tk = this.fp ? smooth(0, 1, this.tk || 0) : 0, st = this.fp ? smooth(0, 1, this.st || 0) : 0; if (tk) { p.add(V(-.035 * tk, -.030 * tk, 0)); q.multiply(euler(.05 * tk, -.10 * tk, 0)); } if (st) { p.add(V(-.04 * st, -.46 * st, -.10 * st)); q.multiply(euler(.55 * st, 0, 0)); } if (this.fp) R.visible = st < .98;
     R.position.copy(p); R.quaternion.copy(q);
     const swing = poseAction(this, c, this.shot, this.loaded);
     if (this.trigger) this.trigger.rotation.x = 0; const pull = this.trigger ? smooth(0, .04, this.shot) * (1 - smooth(.12, .3, this.shot)) : 0; if (this.trigger && this.gun.type) (this.trigger2 && this.rounds === 1 ? this.trigger2 : this.trigger).rotation.x = (this.gun.type === 'pistol' ? .26 : .16) * pull;
@@ -313,12 +321,13 @@ export class HunterMotion {
         kn = smooth(0, .13, c) * (1 - smooth(.86, 1, c)); const n = this.grip.Knob, ba = this.bolt.rotation.z, tip = V(-.050, -.028, -.024).applyAxisAngle(V(0, 0, 1), ba).add(V(0, this.gun.bore, this.bolt.position.z)), nq = q.clone().multiply(new Quaternion().setFromAxisAngle(V(0, 0, 1), ba * .55)).multiply(n.q);
         const kp = tip.applyQuaternion(q).add(p).add(this.knobOffset(A, nq)); hq.slerp(nq, kn); hp.lerp(kp, kn); hp.add(V(-.03, -.01, 0).applyQuaternion(q).multiplyScalar(Math.sin(Math.PI * kn) * (kn < 1 ? 1 : 0)));
       }
-      const S = this.#world(A.s + 'Arm').p, pole = this.gun.type === 'bow' ? (A.sgn > 0 ? V(.75, -.8, 0) : V(-1, lerp(-.8, .25, this.pull), -.5)) : V(A.sgn * (A.sgn > 0 ? (this.gun.type === 'pistol' ? .7 : .30) : lerp(.65, .95, a)), -1, A.sgn > 0 ? .05 : -.35), l = this.#limb(A, S, hp, pole), n = l.E.clone().sub(S).cross(l.end.clone().sub(l.E)).normalize();
+      const held = tk && this.tool?.[A.s]; if (held) { const hold = this.#world2(held.node), nq = hold.q.clone().multiply(held.g.q); hq.slerp(nq, tk); hp.lerp(held.g.wrist.clone().applyQuaternion(hold.q).add(hold.p), tk); }
+      const S = this.#world(A.s + 'Arm').p, pole = held ? V(A.sgn * .55, -1, -.25) : this.gun.type === 'bow' ? (A.sgn > 0 ? V(.75, -.8, 0) : V(-1, lerp(-.8, .25, this.pull), -.5)) : V(A.sgn * (A.sgn > 0 ? (this.gun.type === 'pistol' ? .7 : .30) : lerp(.65, .95, a)), -1, A.sgn > 0 ? .05 : -.35), l = this.#limb(A, S, hp, pole), n = l.E.clone().sub(S).cross(l.end.clone().sub(l.E)).normalize();
       this.#setQ(A.s + 'Arm', basis(l.E.clone().sub(S), n).multiply(A.u));
       const fq = basis(l.end.clone().sub(l.E), n).multiply(A.f), hw = hq.multiply(A.hand); // share the wrist's roll with the forearm
       const y = l.end.clone().sub(l.E).normalize(), straight = fq.clone().multiply(this.rest[A.s + 'Hand'].lq), dq = hw.clone().multiply(straight.invert()); let tw = 2 * Math.atan2(dq.x * y.x + dq.y * y.y + dq.z * y.z, dq.w); if (tw > Math.PI) tw -= 2 * Math.PI; if (tw < -Math.PI) tw += 2 * Math.PI;
       fq.premultiply(new Quaternion().setFromAxisAngle(y, tw * .55)); this.#setQ(A.s + 'ForeArm', fq); this.#setQ(A.s + 'Hand', hw);
-      for (const f in g.rot) { const bq = this.b[f].quaternion.copy(g.rot[f]); if (act === 'bow' && A.s === 'Right' && !this.release && this.shot < .5) bq.slerp(this.rest[f].lq, smooth(0, .02, this.shot) * .7); if (kn) bq.slerp((A.s === 'Left' ? (this.eq ? this.grip.Rack : this.grip.Feed) : this.grip.Knob).rot[f], kn); if (pull && f.includes('RightHandIndex') && !kn) bq.multiply(new Quaternion().setFromAxisAngle(this.fingerAxis(f), pull * .22)); }
+      for (const f in g.rot) { const bq = this.b[f].quaternion.copy(g.rot[f]); if (act === 'bow' && A.s === 'Right' && !this.release && this.shot < .5) bq.slerp(this.rest[f].lq, smooth(0, .02, this.shot) * .7); if (kn) bq.slerp((A.s === 'Left' ? (this.eq ? this.grip.Rack : this.grip.Feed) : this.grip.Knob).rot[f], kn); if (held) bq.slerp(held.g.rot[f], tk); if (pull && f.includes('RightHandIndex') && !kn) bq.multiply(new Quaternion().setFromAxisAngle(this.fingerAxis(f), pull * .22)); }
     }
   }
   // the left hand's trip while reloading, in the gun's own space: it lets go, fetches a shell or a magazine from the belt and puts it in. Returns how far it has left its usual place

@@ -30,7 +30,7 @@ class Animal {
   get x() { return this.m.wx } get z() { return this.m.wz } get yaw() { return this.m.yaw }
   get buck() { return this.sex === 'buck' } get grown() { return this.years >= 2 } get still() { return this.m.speed < .1 }
   rnd(a, b) { return a + (b - a) * this.r() }
-  live(script) { this.life = script; this.held = false; this.m.shove = null; this.b.rubbing = null; this.after = null; this.wait = 0; this.nav = null; if (this.duel) this.soc.endDuel(this.duel); this.tending = false; }
+  live(script) { this.life = script; this.held = false; this.m.shove = null; this.b.rubbing = null; this.after = null; this.wait = 0; this.nav = null; if (this.duel) this.soc.endDuel(this.duel); this.tending = false; this.coming = null; }
   say(t) { this.doing = t }
   // ---- helpers for scripts ----
   *calm() { if (this.b.script || this.b.name) { this.b.stop(); while (this.b.busy) yield .1 } }
@@ -107,6 +107,24 @@ export class DeerSociety {
       a.wary = clamp(a.wary + (d < seen ? dt * (1 + 2 * (1 - d / seen)) * .45 : -dt * .12), 0, 1.2); if (d < seen * .33 || a.wary >= 1) { a.wary = .3; this.alarm(a, who) } else if (a.wary > .42 && !(a.eyed > this.time)) { a.eyed = this.time + 9; if (!a.duel) a.live(stare(a, who)) } }
   }
 
+  // ---------- a hunter's call ----------
+  // soc.called({ id, x, z, secs, wind, high }) -> { near, over } and, as each deer makes up its mind, onanswer(deer, 'come' | 'look' | 'off' | 'run').    wind: [x, z] the way the air moves; high: called from a stand
+  // CALLS below says who answers what, and when. Calling again and again, or calling when a deer is already close and looking, gives the hunter away.
+  called({ id, x, z, secs = 1, wind = [0, 1], high = false }, onanswer = () => {}) {
+    const C = CALLS[id], n = { fall: 0, prerut: 1, rut: 2 }[this.season?.id]; if (!C || n === undefined) return { near: 0, over: false }; const T = this.time, at = { x, z, wind };
+    this.noise = Math.max(0, (this.noise || 0) - (T - (this.noiseAt ?? T)) / 55) + C.noise; this.noiseAt = T; const over = this.noise > 2.2; let near = 0;
+    for (const a of this.deer) {
+      const d = Math.hypot(a.x - x, a.z - z); if (d > C.far || a.fawn === 'new' || a.duel || a.struck) continue; near++; const wait = secs * .55 + d / 343 + this.rnd(.4, 2.6), away = 1 - .55 * d / C.far;
+      if (a.fleeing > 0) { if (C.calms && d < 110 && this.r() < .6) setLater(a, wait, () => { if (a.struck) return; a.fleeing = 0; a.wary = .15; a.live(settled(a, at)); onanswer(a, 'look') }); continue }
+      const who = !a.buck ? 'doe' : a.strength >= 7 ? 'big' : a.grown ? 'buck' : 'young', [come, off] = [C.come[who][n], (C.off[who] || [0, 0, 0])[n]];
+      let yes = come * away * (a.m.isDown ? .7 : 1) * (a.fooled > T ? .3 : 1), no = off * away; if (over) { yes *= .35; no += .35 } if (a.wise > T) { yes *= .2; no += .25 }
+      const close = a.coming && d < 45; if (close) { if (C.noise > .4) { yes = 0; no = .55 } else yes = Math.max(yes, .55) } else if (d < 22 && !high) { yes *= .5; no += .3 }      // near enough to look straight at whoever is making it
+      const u = this.r(), act = u < yes ? (a.tending && !C.angers ? 'look' : 'come') : u < yes + no ? (this.r() < (d < 40 ? .6 : .25) ? 'run' : 'off') : this.r() < .7 * away ? 'look' : null; if (!act) continue;
+      setLater(a, wait, () => { if (a.fleeing > 0 || a.duel || a.struck) return; if (act === 'come') a.live(answer(a, at, C)); else if (act === 'look') { if (a.coming) return; a.live(listen(a, at)) } else { a.wise = this.time + 150; if (act === 'run') this.alarm(a, at); else a.live(leery(a, at)) } onanswer(a, act) });
+    }
+    return { near, over };
+  }
+
   // ---------- two bucks head to head ----------
   startDuel(a, b, hard) { if (a.duel || b.duel || a.m.isDown || b.m.isDown) return null; const d = { a, b, hard, t: 0, stage: 'meet', push: 0, pv: 0, turn: 0, tv: 0, want: 0, next: 0, last: hard ? this.rnd(16, 26) : this.rnd(14, 24) }; for (const q of [a, b]) { q.live(dueling(q)); q.duel = d; q.b.stop() } const w = (hard ? a.strength + a.rnd(-1, 1) : a.strength + a.rnd(-2, 2)) - b.strength; d.win = w > 0 ? a : b; d.lose = w > 0 ? b : a; this.duels.push(d); return d; }
   endDuel(d) { if (d.done) return; d.done = true; for (const q of [d.a, d.b]) { q.duel = null; q.m.shove = null } this.duels = this.duels.filter(x => x !== d); }
@@ -143,7 +161,7 @@ export class DeerSociety {
     for (const a of this.deer) { a.lag = (a.lag || 0) + dt; if ((a.skip = (a.skip || 0) - 1) <= 0 || a.duel) { a.update(Math.min(.1, a.lag)); a.lag = 0; a.skip = a.every || 1 } }
     this.season?.tick?.(this, dt);
   }
-  setSeason(id) { this.clear(); const S = SEASONS[id]; this.season = { ...S, id }; this.later = []; S.cast(this); for (const a of this.deer) { a.near = this.map.near(a.x, a.z, 4) } return this.season; }
+  setSeason(id) { this.clear(); const S = SEASONS[id]; this.season = { ...S, id }; this.later = []; this.noise = 0; this.noiseAt = undefined; S.cast(this); for (const a of this.deer) { a.near = this.map.near(a.x, a.z, 4) } return this.season; }
 }
 function setLater(a, t, f) { (a.soc.later ||= []).push({ t, f: () => a.soc.deer.includes(a) && f() }) }
 
@@ -158,6 +176,33 @@ function* flee(a, from, flag) {
   a.b.pose('wary', 5, { tail: .3 }); a.say('Looking back'); yield* a.face(from, .5); yield a.rnd(5, 9); }
 function* startle(a, o) { a.say('Alert'); yield* a.calm(); yield* a.face(o, .5); a.b.pose('wary', 11, { tail: .3 }); yield a.rnd(3, 6) }
 function* stare(a, who) { a.say('Has noticed something'); if (a.m.isDown) { yield 2; return } yield* a.calm(); yield* a.face(who, .4); a.b.pose('wary', 11, { tail: .25, n1: .30, hd: -.34 }); yield 1.5; if (a.r() < .6) { a.b.start('stomp'); yield 4.5 } else yield 2.5; yield* a.calm(); }
+
+// ---- answering a hunter's call ----
+// Who comes to each call, as a chance close by, for [fall, before the rut, rut]. big: the bucks at the top of the order. buck: grown ones below them. young: the fork and the spike. off: the chance it drives them away instead.
+// far: metres it carries. noise: how much one use adds to "somebody is calling too much" (it fades in a minute or two). angers: a buck will leave his doe for it. calms: settles deer that are running.
+// The order follows what hunters and the Texas rattling studies report: soft grunts any time, estrus bleats and hard rattling around the rut, the wheeze only for a buck that thinks he is in charge. The numbers are choices for the game.
+export const CALLS = {
+  contact: { far: 140, noise: .30, come: { big: [.25, .50, .50], buck: [.35, .60, .50], young: [.45, .50, .35], doe: [.08, .08, .05] }, off: {} },
+  tending: { far: 150, noise: .50, hot: true, come: { big: [.05, .40, .80], buck: [.05, .40, .65], young: [.05, .25, .30], doe: [0, 0, 0] }, off: { doe: [.15, .20, .30], young: [.15, .10, .20], buck: [.10, 0, 0] } },
+  roar: { far: 190, noise: .90, hot: true, angers: true, come: { big: [0, .15, .75], buck: [0, .05, .30], young: [0, 0, .05], doe: [0, 0, 0] }, off: { big: [.35, .30, 0], buck: [.55, .50, .35], young: [.70, .70, .65], doe: [.50, .50, .45] } },
+  doe: { far: 130, noise: .25, come: { big: [.15, .45, .55], buck: [.25, .50, .60], young: [.30, .50, .55], doe: [.50, .45, .35] }, off: {} },
+  fawn: { far: 130, noise: .30, come: { big: [0, 0, 0], buck: [.03, .03, .03], young: [.05, .05, .05], doe: [.70, .60, .45] }, off: {} },
+  bleat: { far: 140, noise: .25, calms: true, come: { big: [.15, .45, .60], buck: [.25, .50, .65], young: [.30, .50, .55], doe: [.40, .35, .30] }, off: {} },
+  estrus: { far: 170, noise: .50, come: { big: [.05, .55, .90], buck: [.05, .55, .85], young: [.10, .50, .60], doe: [.05, .05, .05] }, off: { doe: [.10, .05, .05], big: [.10, 0, 0] } },
+  spar: { far: 200, noise: .50, come: { big: [.40, .45, .30], buck: [.55, .55, .35], young: [.60, .50, .30], doe: [.05, .05, 0] }, off: {} },
+  fight: { far: 300, noise: .80, hot: true, angers: true, come: { big: [.05, .60, .85], buck: [.05, .60, .65], young: [.05, .35, .25], doe: [0, 0, 0] }, off: { big: [.25, 0, 0], buck: [.40, .05, .05], young: [.50, .20, .35], doe: [.35, .25, .25] } },
+  threat: { far: 110, noise: .70, hot: true, angers: true, come: { big: [0, .35, .80], buck: [0, .10, .20], young: [0, 0, 0], doe: [0, 0, 0] }, off: { big: [.30, .10, 0], buck: [.50, .55, .55], young: [.80, .85, .85], doe: [.40, .40, .40] } },
+  snort: { far: 150, noise: .40, calms: true, come: { big: [0, 0, 0], buck: [0, 0, 0], young: [0, 0, 0], doe: [0, 0, 0] }, off: { big: [.35, .35, .30], buck: [.40, .40, .35], young: [.50, .50, .45], doe: [.50, .50, .50] } },
+};
+function* listen(a, at) { a.say('Heard a call'); if (a.m.isDown) { yield a.rnd(2, 4); return } yield* a.calm(); yield* a.face(at, .5); a.b.pose('wary', 8, { tail: .1 }); yield a.rnd(3, 6) }
+function* settled(a, at) { a.say('Stopped to listen'); yield* a.calm(); yield* a.face(at, .5); a.b.pose('wary', 8, { tail: .2 }); yield a.rnd(6, 10) }
+function* leery(a, at) { a.say('Does not trust that call'); yield* a.calm(); yield* a.face(at, .5); a.b.pose('wary', 11, { tail: .3, n1: .28, hd: -.3 }); yield a.rnd(1.2, 2.4); if (a.r() < .4) { a.b.start('stomp'); yield 3; yield* a.calm() } const t = Math.atan2(a.z - at.z, a.x - at.x) + a.rnd(-.5, .5), l = a.rnd(35, 55); a.say('Slipping away'); yield* a.go(a.soc.spot(clamp(a.x + Math.cos(t) * l, -225, 225), clamp(a.z + Math.sin(t) * l, -225, 225), 5), { speed: a.rnd(2, 3), near: 3, pose: 'meek', max: 22, trails: false }); a.b.pose('wary', 5); yield a.rnd(3, 6) }
+// Comes in with the wind in its nose when it can: aims for a spot short of the caller on the downwind side, stops to look, comes closer once, and leaves when it finds nobody there.
+function* answer(a, at, C) {
+  a.coming = at; const hot = C.hot && a.buck, S = a.soc, d0 = Math.hypot(a.x - at.x, a.z - at.z), wind = Math.atan2(at.wind[1], at.wind[0]); a.say(hot ? 'Coming to a rival' : 'Coming to a call'); yield* a.calm(); yield* a.face(at, .4); a.b.pose('wary', 8, { tail: .1 }); yield a.rnd(1, 3); if (a.buck && a.r() < .45) a.b.utter('grunt');
+  const short = r => { const t = Math.atan2(a.z - at.z, a.x - at.x), u = t + clamp(wrap(wind - t), -1, 1) * .6; return S.spot(clamp(at.x + Math.cos(u) * r, -230, 230), clamp(at.z + Math.sin(u) * r, -230, 230), 3) }, look = function* (secs) { yield* a.calm(); yield* a.face(at, .3); a.b.pose(hot ? 'hard' : 'wary', 7); a.say('Looking for the caller'); yield secs };
+  const speed = hot ? D => D > 25 ? 3 : 1.6 : D => D > 40 ? 1.9 : 1.2; if (d0 > 42) { yield* a.go(short(a.rnd(30, 40)), { speed, near: 2.5, pose: hot ? 'low' : 'walk', max: 110 }); yield* look(a.rnd(4, 8)); a.say(hot ? 'Coming to a rival' : 'Coming to a call') }
+  if (Math.hypot(a.x - at.x, a.z - at.z) > 20) { yield* a.go(short(a.rnd(14, 20)), { speed: 1.05, near: 2, pose: hot ? 'hard' : 'walk', max: 40, trails: false }); if (a.buck && a.r() < .6) a.b.utter('grunt') } yield* look(a.rnd(6, 11)); a.fooled = S.time + 150; a.say('Nobody there, moving on'); a.b.pose('walk', 4); yield .6; const t = Math.atan2(a.z - at.z, a.x - at.x); yield* a.go(S.spot(clamp(a.x + Math.cos(t) * 30, -225, 225), clamp(a.z + Math.sin(t) * 30, -225, 225), 6), { speed: 1.2, near: 3, max: 30 }) }
 
 // ---- does ----
 const RESTING = { midday: 1 };

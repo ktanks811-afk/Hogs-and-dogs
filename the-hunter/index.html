@@ -66,15 +66,22 @@ button:focus-visible,canvas:focus-visible{outline:3px solid var(--orange);outlin
 #picks button:disabled{opacity:.5;cursor:default}
 #game[data-pad] :is(#shop,#sclose)::after{display:inline-block;min-width:24px;height:24px;margin-left:9px;padding:0 5px;border-radius:12px;background:var(--cream);color:var(--deep);font:700 14px/24px system-ui,sans-serif;text-align:center;vertical-align:middle}#game[data-pad] #shop::after{content:var(--south)}#game[data-pad] #sclose::after{content:var(--east)}#game[data-pad] #store :is(#sbuy,#slist button):focus{outline:0;box-shadow:0 0 0 4px var(--cream)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* the deer calls, down the left side so the hands stay in view: which call, then what it can play */
+#calls{position:absolute;left:max(14px,var(--sl));bottom:max(12px,var(--sb));width:clamp(216px,27cqw,270px);display:grid;gap:5px;outline:none}#calltabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}#calltabs button{padding:0;overflow:hidden;min-height:44px}#calltabs img{display:block;width:100%;height:44px;object-fit:cover}#calltabs button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--orange)}#calltabs button[aria-pressed=true] img{opacity:.8}
+#callpats{display:grid;gap:5px}#callpats button{padding:4px 11px;text-align:left;font-size:15px;line-height:1.05}#callpats small{display:block;font-size:13px;font-weight:500;color:var(--dim);line-height:1.1;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#callpats [data-on]{background:var(--orange);color:var(--deep)}#callpats [data-on] small{color:var(--deep)}#callpats [aria-disabled=true]{opacity:.6}
+#callby{position:absolute;left:50%;bottom:max(12px,var(--sb));transform:translateX(-50%);margin:0;font-size:13px;line-height:1.2;white-space:nowrap;text-shadow:0 1px 4px #000,0 0 10px #000;pointer-events:none}#hud[data-aim] :is(#calls,#callby),#hud:has(#calls:not([hidden])) :is(#hint,#shop,#down){display:none}
+#game[data-pad] #callbtn::after{content:"\25B6";display:inline-block;min-width:24px;height:24px;margin-left:9px;border-radius:12px;background:var(--cream);color:var(--deep);font:700 12px/24px system-ui,sans-serif;text-align:center;vertical-align:middle}
+#credit{color:var(--dim);font-size:14px}#credit a{color:inherit}#credit span{display:block}
 </style></head><body>
 <main id="game">
 <canvas id="view" tabindex="0" aria-label="First-person view of the woods"></canvas>
 <div id="scope" hidden><svg viewBox="-100 -100 200 200" fill="none" stroke="#0c0a07" aria-hidden="true"><g id="ret-duplex"><path stroke-width="2.6" d="M-100 0H-34M34 0H100M0 34V100"/><path stroke-width=".55" d="M-34 0H34M0-100V34"/><path stroke-width=".9" d="M-3 10H3M-3 20H3"/></g><g id="ret-hash" style="display:none"><path stroke-width="1.8" d="M-100 0H-54M54 0H100M0 60V100"/><path stroke-width=".4" d="M-54 0H-2M2 0H54M0-100V-2M0 2V60"/><path stroke-width=".45" d="M5 -1.4V1.4M-5 -1.4V1.4M10 -2.4V2.4M-10 -2.4V2.4M15 -1.4V1.4M-15 -1.4V1.4M20 -2.4V2.4M-20 -2.4V2.4M25 -1.4V1.4M-25 -1.4V1.4M30 -2.4V2.4M-30 -2.4V2.4M35 -1.4V1.4M-35 -1.4V1.4M40 -2.4V2.4M-40 -2.4V2.4M45 -1.4V1.4M-45 -1.4V1.4M-1.4 5H1.4M-2.4 10H2.4M-1.4 15H1.4M-2.4 20H2.4M-1.4 25H1.4M-2.4 30H2.4M-1.4 35H1.4M-2.4 40H2.4M-1.4 45H1.4M-2.4 50H2.4M-1.4 55H1.4"/><circle r=".5" fill="#c3200f" stroke="none"/></g></svg></div>
 <div id="dot" hidden></div><div id="red" hidden></div><div id="tag" hidden></div>
 <div id="hud" hidden>
-<div class="top"><div id="where"></div><div class="right"><button id="gunbtn">Lower rifle</button><button id="mapbtn">Map</button><button id="menubtn">Menu</button></div></div>
+<div class="top"><div id="where"></div><div class="right"><button id="callbtn" aria-pressed="false" hidden>Calls</button><button id="gunbtn">Lower rifle</button><button id="mapbtn">Map</button><button id="menubtn">Menu</button></div></div>
 <div id="track" hidden><i></i><span></span></div><div id="say" role="status"></div><ol id="xray"></ol><div id="fly" hidden><span></span><b></b><span></span></div>
 <div id="stick"><i></i></div><p id="hint"></p><button id="down" hidden>Climb down</button><button id="shop" hidden>Open the store</button>
+<section id="calls" data-screen tabindex="-1" hidden aria-label="Deer calls"><div id="callpats"></div><div id="calltabs" role="group" aria-label="Which call"></div></section><p id="callby" role="status"></p>
 <div id="zoom" role="slider" tabindex="0" aria-label="Scope zoom" aria-orientation="vertical" hidden><i></i><b></b></div>
 <div id="trig"><button id="ammo" hidden></button><button id="aim" aria-pressed="false">Aim</button><button id="fire">Fire</button></div>
 </div>
