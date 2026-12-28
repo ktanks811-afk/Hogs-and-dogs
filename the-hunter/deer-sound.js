@@ -4,8 +4,8 @@
 //   const voice = sound.voice(motion, brain, { size, sex, years });   // one per deer
 //   each frame, after brain.update(dt):  voice.update(dt);  sound.listen(camera);
 // A call can also be asked for by hand: voice.say('snort').
-export const LOUD = { snort: 1, wheeze: 1.2, grunt: 1.7, tending: 1.8, contact: 1.5, bleat: 1.9, bawl: 1, sniff: 1.2, step: .55, stomp: 1.5, paw: .8, rub: 1.1, crop: .8, clash: 1.4, hoggrunt: .8, squeal: .7, woof: 1, howl: 1.1, yip: 1, bark: .7, quack: .7, woodduck: .6, wings: .6, splash: .6 };   // against each other, from field descriptions
-export const FAR = { snort: 7, bawl: 7, wheeze: 4, stomp: 3, clash: 6, hoggrunt: 3, squeal: 8, woof: 6, howl: 26, yip: 24, bark: 12, quack: 9, woodduck: 8, wings: 5, splash: 4 };   // metres at which a call starts to fade; the rest use 2
+export const LOUD = { snort: 1, wheeze: 1.2, grunt: 1.7, tending: 1.8, contact: 1.5, bleat: 1.9, bawl: 1, sniff: 1.2, step: .55, stomp: 1.5, paw: .8, rub: 1.1, crop: .8, clash: 1.4, hoggrunt: .8, squeal: .7, woof: 1, howl: 1.1, yip: 1, bark: .7, quack: .7, woodduck: .6, wings: .6, splash: .6, dogbark: .8, houndbark: .85, houndbay: .9, dogwhine: .35, dogpant: .22, dogshake: .5, whistle: .5 };   // against each other, from field descriptions
+export const FAR = { snort: 7, bawl: 7, wheeze: 4, stomp: 3, clash: 6, hoggrunt: 3, squeal: 8, woof: 6, howl: 26, yip: 24, bark: 12, quack: 9, woodduck: 8, wings: 5, splash: 4, dogbark: 12, houndbark: 14, houndbay: 20, dogwhine: 3, dogpant: 1.5, dogshake: 2, whistle: 6 };   // metres at which a call starts to fade; the rest use 2
 export class DeerSound {
   constructor(...lists) { this.lists = lists; this.clips = {}; this.last = {}; this.on = false; this.ctx = null; this.playing = 0; }
   async unlock() {
