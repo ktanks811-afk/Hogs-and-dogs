@@ -43,7 +43,7 @@ export async function createDeer({ scene, cam, woods, map, phone, sound, random 
   const way = herd.clearWay.bind(herd); herd.clearWay = (a, want, L) => { const b = way(a, want, L), c = map.camp; if (Math.hypot(a.x - c.x, a.z - c.z) > 22) return b; const y = want + b, d = map.campD(a.x + Math.cos(y) * 5, a.z - Math.sin(y) * 5); if (d > 1.5) return b; for (const o of [.6, -.6, 1.1, -1.1, 1.6, -1.6]) if (map.campD(a.x + Math.cos(want + o) * 5, a.z - Math.sin(want + o) * 5) > 1.5) return o; return b };
   const D = { herd, pen, ground, fallen: [], onfall: null, force: null, get all() { return herd.deer.concat(D.fallen) } };
   D.setSeason = async id => {                // decide first whether a record deer is out there today, and fetch only that one
-    for (const a of D.fallen) a.body.dispose(); D.fallen = []; for (const k in RARE) { today[k] = null; let u = random(); for (const [m, p] of RARE[k]) { if (u < p) { today[k] = m; break } u -= p } } if (D.force?.model) today['buck-mature'] = D.force.model;
+    for (const a of D.fallen) a.body.dispose(); D.fallen = []; for (const k in RARE) { today[k] = null; let u = random(); for (const [m, p] of RARE[k]) { if (u < p) { today[k] = m; break } u -= p } } if (D.force?.model) today['buck-mature'] = D.force.model; if (D.sure) today[/^doe/.test(D.sure) ? 'doe-record' : 'buck-mature'] = D.sure;      // sure: a record deer promised by a tip (missions.js)
     const need = Object.values(today).filter(Boolean); if (need.length) await pen.load(need).catch(e => { console.warn('record deer', e.message); for (const k in today) today[k] = null }); return herd.setSeason(id) };
 
   // ---------- what a shot hits ----------

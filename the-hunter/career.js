@@ -32,14 +32,15 @@ export function createCareer(save, keepIt) {
   if (!good(save.career)) save.career = null; else { save.career.owned = [...new Set(save.career.owned.filter(i => ITEM[i]))]; save.career.money = Math.max(0, Math.round(save.career.money)); if (!save.career.calls) { save.career.calls = 1; save.career.owned = [...new Set([...save.career.owned, ...GIFT])] } }
   const L = {
     get on() { return !!c() }, get made() { return !!c() && !c().provisional }, get money() { return c()?.money ?? 0 }, get owned() { return c()?.owned || [] }, get name() { return c()?.name || '' }, get rifles() { return RIFLE.filter(L.owns) },
-    owns: id => !c() || !ITEM[id] || c().owned.includes(id), price: id => ITEM[id]?.price ?? 0, canBuy: id => !!c() && !!ITEM[id] && !c().owned.includes(id) && c().money >= ITEM[id].price,
+    owns: id => !c() || !ITEM[id] || c().owned.includes(id), price: id => ITEM[id]?.price ?? 0, canBuy: id => !!c() && !!ITEM[id] && !c().owned.includes(id) && !L.locked(id) && c().money >= ITEM[id].price, gate: null, locked: id => !L.owns(id) && L.gate?.(id) || 0,      // gate (missions.js): the level the store wants for it
+   
     buy(id) { if (!L.canBuy(id)) return false; c().money -= ITEM[id].price; c().owned.push(id); told(); return true },
     earn(n) { if (!c()) return 0; n = Math.max(0, Math.round(n)); c().money += n; c().earned = (c().earned || 0) + n; told(); return n },
-    reward: f => L.earn(Math.round((40 + f.rating * 3 + (f.tier === 'Record' ? 400 : f.tier === 'Trophy' ? 120 : 0)) / 5) * 5),
+    reward: f => L.earn(Math.round((40 + f.rating * 3 + (f.tier === 'Record' ? 400 : f.tier === 'Trophy' ? 120 : 0)) * (L.bonus?.() || 1) / 5) * 5),
     fits(rifle, fit) { const f = { ...fit }; if (/^optic/.test(f.optic) && !L.owns(f.optic)) f.optic = 'scope'; if (f.muzzle !== 'bare' && !L.owns(f.muzzle)) f.muzzle = 'bare'; for (const k of ['tip', 'rail']) if (/^p-/.test(f[k] || '') && !L.owns(f[k])) f[k] = k === 'tip' ? 'open' : 'none'; for (const k of ['bipod', 'sling', 'cuff', 'p-dot', 'p-mag']) if (!L.owns(k)) f[k] = false; return f },
     begin({ name, past, money, owned, whole }) { const p = !whole && c()?.provisional ? c() : null, first = p && (PAST.find(q => q.id === p.past) || PAST[0]), bought = p ? p.owned.filter(i => !first.owned.includes(i) && !GIFT.includes(i)) : [], extra = p?.earned || 0;      // whatever a stand-in earned and bought goes to the hunter who takes over (whole: it is already counted in money and owned)
       save.career = { name, past, money: Math.max(0, money + extra - bought.reduce((s, i) => s + L.price(i), 0)), owned: [...new Set([...owned, ...bought, ...GIFT])], calls: 1, since: Date.now(), earned: extra }; told() }, change(o) { Object.assign(c(), o); told() },
     onchange(f) { ears.add(f); return () => ears.delete(f) },
-    soft: () => (L.on && c().owned.includes('rubber') ? .88 : 1) * (L.on && c().owned.includes('nose') ? .92 : 1) };
+    soft: () => (L.steps?.() || 1) * (L.on && c().owned.includes('rubber') ? .88 : 1) * (L.on && c().owned.includes('nose') ? .92 : 1) };
   return L;
 }
