@@ -135,7 +135,7 @@ export function createMissions({ $, save, keepIt, life, old = false, random = Ma
   M.saw = a => { if (a !== sight) { sight = a; held = 0 } };
   const calmAt = a => !(a.fleeing > 0) && !((a.wary || 0) > .42) && !a.struck, record = a => !a.fawn && a.facts?.tier === 'Record', told = () => M.level >= 4 || !!P().sure;
   M.update = (dt, playing) => {
-    const open = playing && $('card').hidden && !('aim' in $('hud').dataset) && !('film' in $('hud').dataset), w = $('won');
+    const open = playing && $('card').hidden && !('guide' in $('hud').dataset) && !('aim' in $('hud').dataset) && !('film' in $('hud').dataset), w = $('won');
     if (showing > 0) { showing -= dt; if (showing <= 0 || !open) { w.hidden = true; if (!open && showing > 1.5) toasts.unshift(w.line); showing = 0 } } else if (open && toasts.length) { const t = toasts.shift(); w.line = t; w.replaceChildren(el('b', t[0]), ...(t[1] ? [el('span', t[1])] : [])); w.hidden = false; showing = t[2] || 4.5 }
     if (!playing || !H) return; const me = H.me; if (sight) { const was = held; held += dt; for (const t of [.8, 3]) if (was <= t && held > t) M.emit('look', { a: sight, yards: yards(sight.dist), held, calm: calmAt(sight) }) } if (!me.stand && me.v > .3) walked += me.v * dt;
     if ((tick -= dt) > 0) return; tick = .5; if (walked > 3) { M.emit('walk', { m: walked }); walked = 0 }
