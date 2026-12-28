@@ -20,7 +20,7 @@ export class Spring {
   step(dt) { const n = Math.ceil(dt * 120) || 0, h = dt / n; for (let i = 0; i < n; i++) { this.v -= (this.w * this.w * this.x + 2 * this.z * this.w * this.v) * h; this.x += this.v * h; } return this.x; }
 }
 export function rifleParts(rifle) { // the moving parts, and the rifle's own numbers
-  const r = {}; for (const k of ['bolt', 'trigger', 'lever', 'hammer', 'pump', 'carrier', 'shell', 'barrels', 'extractor', 'shell1', 'shell2', 'toplever', 'trigger2', 'barrel', 'flex', 'arrow', 'release', 'rest', 'cam1', 'cam2']) { const o = rifle.getObjectByName(k); r[k === 'rest' ? 'fork' : k] = o; if (o) o.userData.home ||= o.position.clone(); }
+  const r = {}; for (const k of ['bolt', 'trigger', 'lever', 'hammer', 'pump', 'carrier', 'shell', 'barrels', 'extractor', 'shell1', 'shell2', 'toplever', 'trigger2', 'barrel', 'flex', 'arrow', 'release', 'rest', 'cam1', 'cam2', 'mag']) { const o = rifle.getObjectByName(k); r[k === 'rest' ? 'fork' : k] = o; if (o) o.userData.home ||= o.position.clone(); }
   r.gun = { action: 'bolt', lift: 1.15, travel: .085, cycle: 1.35, hold: .205, kick: 1, ...(rifle.userData.stock ? rifle.userData : rifle.getObjectByName('rifle').userData) }; return r;
 }
 // Sets bolt, lever and hammer. c: 0..1 through the working of the action (1 = at rest); shot: seconds since the shot.
@@ -32,7 +32,7 @@ export function poseAction(r, c, shot, loaded) {
   } else if (act === 'lever') { // the lever swings down and forward, drives the bolt back and cocks the hammer
     swing = c < 1 ? smooth(.10, .34, c) * (1 - smooth(.44, .63, c)) : 0; const back = smooth(.12, .92, swing); r.lever.rotation.x = -swing * r.gun.swing; r.bolt.position.z = -back * r.gun.travel;
     r.hammer.rotation.x = loaded || (c < 1 && c > .3) ? -.5 - .55 * smooth(0, .3, back) : -1.05 * smooth(0, .3, back);
-  } else { const s = shot; r.bolt.position.z = -r.gun.travel * smooth(.008, .040, s) * (1 - smooth(.055, .105, s)); } // gas drives it, too quick for the hand
+  } else { const s = shot, held = r.locked || 0; r.bolt.position.z = -r.gun.travel * Math.max(smooth(.008, .040, s) * (1 - smooth(.055, .105, s) * (held ? 0 : 1)), held); } // gas drives it, too quick for the hand
   return swing;
 }
 // ---- shotguns, and how far each has got through its work. c as above
@@ -42,7 +42,7 @@ export const opened = (c) => c < 1 ? smooth(.09, .24, c) * (1 - smooth(.76, .87,
 const WORK = {
   pump(r, c) { // the fore-end drags the bolt back, throws the hull, and lifts the next shell to the chamber
     const b = pumped(c), up1 = c < 1 ? smooth(.44, .56, c) * (1 - smooth(.80, .88, c)) : 0; r.pump.position.z = H(r.pump).z - b * r.gun.travel; r.bolt.position.z = -b * r.gun.travel * .96; r.carrier.rotation.x = -.16 * up1;
-    const s = r.shell, k = c < 1 && c > .44 && c < .82 ? smooth(.44, .60, c) : 0; s.position.copy(H(s)); if (k) { s.position.y = lerp(H(s).y, r.gun.bore - .002, k); s.position.z += .035 * smooth(.56, .80, c); s.rotation.x = -.12 * Math.sin(Math.PI * k); } else s.rotation.x = 0;
+    const s = r.shell, k = c < 1 && c > .44 && c < .82 ? smooth(.44, .60, c) : 0; s.position.copy(H(s)); if (k) { s.position.y = lerp(H(s).y, r.gun.bore - .002, k); s.position.z += .035 * smooth(.56, .80, c); s.rotation.x = -.12 * Math.sin(Math.PI * k); } else s.rotation.x = 0; if (r.gun.cap) s.visible = c < .44 ? r.left > 0 : c < .82 ? r.left > 0 : r.left > 1;
   },
   break(r, c) { // top lever aside, barrels down, both hulls out, two fresh shells in, shut
     const o = opened(c), x = o * r.gun.tilt, lev = c < 1 ? smooth(.03, .09, c) * (1 - smooth(.84, .90, c)) : 0, out = c < 1 ? smooth(.20, .25, c) * (1 - smooth(.74, .80, c)) : 0; r.toplever.rotation.y = -.55 * lev; about(r.barrels, r.barrels, x);
@@ -78,7 +78,7 @@ export class HunterMotion {
   setRifle(rifle) {
     if (this.rifle && this.rifle !== rifle) this.rifle.removeFromParent();
     this.rifle = rifle; Object.assign(this, rifleParts(rifle));
-    this.root.add(rifle); this.shot = this.cyc = 9; this.kick = 0; this.loaded = true; this.rounds = this.gun.shots || 1; this.pull = 0; if (this.arrow) { this.arrow.visible = true; this.arrow.position.copy(H(this.arrow)); this.arrow.rotation.set(0, 0, 0); } this.#grips(); this.feel.raise.x = this.fp ? this.calm : 0; this.update(0);
+    this.root.add(rifle); this.shot = this.cyc = 9; this.kick = 0; this.loaded = true; this.rounds = this.gun.shots || 1; this.left = this.gun.cap || 0; this.re = null; this.locked = 0; this.pull = 0; if (this.arrow) { this.arrow.visible = true; this.arrow.position.copy(H(this.arrow)); this.arrow.rotation.set(0, 0, 0); } this.#grips(); this.feel.raise.x = this.fp ? this.calm : 0; this.update(0);
   }
   // the view turned by this much (radians): the rifle follows late, and a heavy one later
   turnBy(yaw, pitch) { const f = this.feel, k = .55 * (this.gun.heft || 1) * this.calm; f.yaw.x = clamp(f.yaw.x - yaw * k, -.16, .16); f.pitch.x = clamp(f.pitch.x + pitch * k, -.12, .12); }
@@ -107,9 +107,10 @@ export class HunterMotion {
     const right = { D: V(0.30, -0.42, 0.86), N: V(0.93, 0.05, -0.30), at: V(-0.025, -0.032, -0.074), pre: {}, reach: { Index: V(-0.007, -0.027, this.trigger.position.z - .006) } };
     const left = { D: V(-0.62, 0.12, 0.77), N: V(0.10, 0.99, -0.06), at: V(0.016, this.#under(this.gun.hold) - .0025, this.gun.hold), pre: {} };
     if (kind === 'shotgun') { right.at.add(V(-.001, -.008, -.006)); right.pre.Thumb = [2, 10, 10]; } // the thumb lies along the side, clear of the sights
+    if (kind === 'shotgun') Object.assign(left, this.gun.action === 'pump' ? { D: V(-.80, .02, .60), N: V(.02, 1, -.02) } : { D: V(-.76, .02, .65), N: V(.02, 1, -.02) }, { at: V(this.gun.action === 'pump' ? -.010 : -.012, this.#under(this.gun.hold) - .0015, this.gun.hold), via: { Thumb: [V(this.#side(this.gun.hold) + .010, this.#under(this.gun.hold) + .016, this.gun.hold + .030), V(this.#side(this.gun.hold) + .009, this.#under(this.gun.hold) + .034, this.gun.hold + .066)] } });
     this.palm = right.at;
     const knob = { D: V(0.42, -0.30, 0.86), N: V(0.55, 0.55, 0.35), at: V(0, 0, 0), pre: { Index: [42, 52, 30], Middle: [55, 66, 40], Ring: [66, 78, 45], Pinky: [70, 80, 45], Thumb: [22, 20, 22] }, set: true };
-    this.grip = { Left: this.#close(this.arms[0], left), Right: this.#close(this.arms[1], right), Knob: this.#close(this.arms[1], knob) };
+    this.grip = { Left: this.#close(this.arms[0], left), Right: this.#close(this.arms[1], right), Knob: this.#close(this.arms[1], knob) }; if (this.gun.action === 'pump') this.grip.Feed = this.#close(this.arms[0], { D: V(-.42, .52, .74), N: V(-.35, .80, -.48), at: V(0, 0, 0), pre: { Index: [30, 38, 20], Middle: [36, 44, 24], Ring: [50, 60, 30], Pinky: [58, 66, 34], Thumb: [14, 18, 14] }, set: true });
   }
   pistolGrips(close) { // both hands round one grip: the right holds it, the left fills the bare side and folds over the right hand's fingers
     const g = this.gun.grip, at = (t, f, x) => V(x, g.o[0] + g.d[0] * t + g.f[0] * f, g.o[1] + g.d[1] * t + g.f[1] * f), row = (t, k) => { const u = clamp((t - g.rows[0][0]) / (g.rows.at(-1)[0] - g.rows[0][0]) * (g.rows.length - 1), 0, g.rows.length - 1.001), i = u | 0; return lerp(g.rows[i][k], g.rows[i + 1][k], u - i); };
@@ -117,6 +118,7 @@ export class HunterMotion {
     const T = this.trigger.position, right = { D: V(.20, -.30, .93), N: V(.90, .02, -.30), at: at(.048, -.016, -.0225), pre: {}, solid: solid(0), reach: { Index: V(-.006, T.y - .022, T.z - .010) }, via: { Thumb: [V(.020, .012, -.062), V(.026, .018, .05)] } };
     const left = { D: V(-.30, -.42, .86), N: V(-.90, -.05, -.30), at: at(.036, .006, .0290), pre: {}, via: { Thumb: [V(.026, .022, .09)] }, solid: solid(.0165) };
     this.palm = right.at; this.grip = { Right: close(1, right), Left: close(0, left) }; this.grip.Knob = this.grip.Right;
+    this.grip.Feed = close(0, { D: V(-.62, .20, .76), N: V(-g.d[0] * 0 - .10, -g.d[0], -g.d[1]), at: V(0, 0, 0), pre: { Index: [8, 30, 18], Middle: [10, 32, 20], Ring: [14, 34, 20], Pinky: [18, 36, 22], Thumb: [6, 12, 10] }, set: true }); // under a fresh magazine
   }
   bowGrips(close) { // the left hand pushes the handle, the right holds the string (or the release) behind the arrow
     const s = this.gun.handle, solid = (p) => { const u = clamp((p.y - s[0][0]) / (s.at(-1)[0] - s[0][0]) * (s.length - 1), 0, s.length - 1.001), i = u | 0, k = (c) => lerp(s[i][c], s[i + 1][c], u - i), m = (k(1) + k(2)) / 2, h = (k(1) - k(2)) / 2, z = p.z - m, r = Math.pow(Math.pow(Math.abs(p.x) / k(3), 2.4) + Math.pow(Math.abs(z) / h, 2.4), 1 / 2.4) || 1e-6; return Math.hypot(p.x, z) * (1 - 1 / r); };
@@ -125,6 +127,7 @@ export class HunterMotion {
     this.palm = right.at; this.grip = { Left: close(0, left), Right: close(1, right) }; this.grip.Knob = this.grip.Right; this.rifleRoot = this.arrow.parent;
   }
   #under(z) { const s = this.gun.fore && z > this.gun.fore[0][0] ? this.gun.fore : this.gun.stock, u = clamp((z - s[0][0]) / (s.at(-1)[0] - s[0][0]) * (s.length - 1), 0, s.length - 1.001), i = u | 0; return lerp(s[i][2], s[i + 1][2], u - i); }
+  #side(z) { const s = this.gun.fore && z > this.gun.fore[0][0] ? this.gun.fore : this.gun.stock, u = clamp((z - s[0][0]) / (s.at(-1)[0] - s[0][0]) * (s.length - 1), 0, s.length - 1.001), i = u | 0; return lerp(s[i][3], s[i + 1][3], u - i); }
   stockDistance(p) { // rough distance to the stock, or to the barrel and action above it
     const s = this.gun.fore && p.z > this.gun.fore[0][0] - .02 ? this.gun.fore : this.gun.stock, n = s.length, u = clamp((p.z - s[0][0]) / (s[n - 1][0] - s[0][0]) * (n - 1), 0, n - 1.001), i = u | 0, f = u - i, k = (c) => lerp(s[i][c], s[i + 1][c], f), h = (k(1) - k(2)) / 2, y = p.y - (k(1) + k(2)) / 2, w = k(3), e = this.gun.exp;
     const rho = Math.pow(Math.pow(Math.abs(p.x) / w, e) + Math.pow(Math.abs(y) / h, e), 1 / e) || 1e-6, d = Math.hypot(p.x, y) * (1 - 1 / rho), act = p.z > -0.06 ? Math.hypot(Math.max(0, Math.abs(p.x) - (this.gun.twin || 0)), p.y - this.gun.bore) - 0.0155 : 9;
@@ -171,12 +174,25 @@ export class HunterMotion {
     const d = H.clone().sub(S), L = clamp(d.length(), 0.05, (A.l0 + A.l1) * 0.999), x = d.normalize(), a = (A.l0 * A.l0 + L * L - A.l1 * A.l1) / (2 * L), h = Math.sqrt(Math.max(0, A.l0 * A.l0 - a * a)), y = pole.clone().addScaledVector(x, -pole.dot(x)).normalize();
     return { E: S.clone().addScaledVector(x, a).addScaledVector(y, h), end: S.clone().addScaledVector(x, L), y, x };
   }
-  fire() { if (this.shot < (this.gun.gap ?? 0.5) || this.busy || !this.loaded || (this.gun.action === 'bow' && this.pull < .97)) return false; this.shot = 0; this.loaded = --this.rounds > 0; this.kick = this.gun.kick;
-    const f = this.feel, g = this.gun.kick * this.calm, r = () => Math.random() * 2 - 1; f.push.kick(.060 * g); f.climb.kick(.135 * g); f.side.kick(.030 * g * (r() - .35)); f.roll.kick(.055 * g * (r() * .6 - .5)); return true; }
+  fire() { if (this.re && this.left > 0 && this.gun.action === 'pump') this.re.stop = true; if (this.shot < (this.gun.gap ?? 0.5) || this.busy || !this.loaded || (this.gun.action === 'bow' && this.pull < .97)) return false; this.shot = 0; this.loaded = --this.rounds > 0; if (this.gun.cap) this.left = Math.max(0, this.left - 1); this.kick = this.gun.kick;
+    const f = this.feel, g = this.gun.kick * this.calm, r = () => Math.random() * 2 - 1; const [P, C, S, R] = KICK[this.gun.type] || KICK.rifle; f.push.kick(P * g); f.climb.kick(C * g); f.side.kick(S * g * (r() - .35)); f.roll.kick(R * g * (r() * .6 - .5)); return true; }
+  // ---- filling it again: shells pushed one by one into the pump, or a whole new magazine for a pistol. reload() starts it; pulling the trigger stops the pump early
+  get full() { return !this.gun.cap || this.left >= this.gun.cap; }
+  reload() { if (this.full || this.re || this.cyc < this.gun.cycle || this.shot < .2) return false; this.re = { t: 0, empty: this.left < 1, need: this.gun.cap - this.left, done: 0 }; return true; }
+  #reload(dt) {
+    const R = this.re; if (!R) return; const was = R.t, at = (x) => was < x && R.t >= x; R.t += dt;
+    if (this.gun.action === 'pump') {
+      if (!R.out && R.t >= FEED[0] + (R.done + .78) * FEED[1]) { R.done++; this.left++; this.jolt(.004, -.012); this.onpart?.('shell'); if (R.done >= R.need || R.stop) R.out = FEED[0] + R.done * FEED[1]; }
+      if (R.out && R.t > R.out + .30) { this.re = null; if (R.empty) { this.cyc = 0; this.onpart?.('rack'); } } return;
+    }
+    if (at(.16)) this.onpart?.('drop'); if (at(1.02)) { this.left = this.gun.cap; this.jolt(-.006, .016); this.feel.climb.kick(.016 * this.calm); this.onpart?.('seat'); } if (R.empty && at(1.30)) { this.jolt(-.012, -.02); this.onpart?.('slide'); } if (R.t > 1.62) this.re = null;
+  }
+
   cycleAction() { if (this.busy || this.gun.action === 'semi') return false; this.cyc = 0; return true; }
-  get busy() { return this.cyc < this.gun.cycle; }
+  get busy() { return this.cyc < this.gun.cycle || !!this.re; }
   update(dt) {
-    dt = Math.min(dt, 0.05); this.t += dt; this.shot += dt; const pc = this.cyc; this.cyc += dt; const cl = this.gun.cycle; if (this.gun.action === 'semi' ? this.shot > .12 : pc < cl * .6 && this.cyc >= cl * .6) { this.loaded = true; this.rounds = this.gun.shots || 1; }
+    dt = Math.min(dt, 0.05); this.t += dt; this.shot += dt; const pc = this.cyc; this.cyc += dt; const cl = this.gun.cycle; if (this.gun.action === 'semi' ? this.shot > .12 : pc < cl * .6 && this.cyc >= cl * .6) { this.loaded = !this.gun.cap || this.left > 0; this.rounds = this.gun.shots || 1; }
+    this.#reload(dt); this.locked = this.gun.cap && this.gun.action === 'semi' && (this.re ? this.re.empty && this.re.t < 1.30 : this.left < 1 && this.shot > .03) ? 1 : 0;
     if (this.fp) { // the action itself knocks the rifle about: drawn back against the stop, then slammed home
       const act = this.gun.action, lev = act === 'lever', hit = (c) => pc < cl * c && this.cyc >= cl * c; if (act === 'pump') { if (hit(.42)) this.jolt(.020, .030); if (hit(.81)) this.jolt(-.024, -.030); } else if (act === 'break') { if (hit(.23)) this.jolt(.006, .030); if (hit(.86)) this.jolt(.014, -.045); } else if (act !== 'semi' && act !== 'bow') { if (hit(lev ? .32 : .45)) this.jolt(.010, .030); if (hit(lev ? .61 : .69)) this.jolt(-.014, -.035); }
       for (const k in this.feel) this.feel[k].step(dt);
@@ -190,7 +206,7 @@ export class HunterMotion {
     this.root.updateMatrixWorld(true); this.inv = this.root.matrixWorld.clone().invert(); this.w = w; this.T = T;
     const a = smooth(0, 1, this.a), br = Math.sin(t * 1.55), ph = this.phase * 2 * Math.PI, k = this.kick * smooth(0, .05, this.shot);
     if (!this.fp) this.#body(a, br, ph, w, k);
-    else this.b.Hips.position.copy(this.rest.Hips.lp).add(this.gun.type === 'bow' ? V(-.03 * a, -.05 + .03 * a, .27 + .02 * a) : this.gun.type === 'pistol' ? V(.02 - .04 * a, -.05 + .05 * a, .20 + .03 * a) : V(.02, -.05 + .05 * a, .27 - .13 * a)); // out of view, so the arms can sit where they look best
+    else this.b.Hips.position.copy(this.rest.Hips.lp).add(this.gun.type === 'bow' ? V(-.03 * a, -.05 + .03 * a, .27 + .02 * a) : this.gun.type === 'pistol' ? V(.02 - .04 * a, -.05 + .05 * a, .20 + .03 * a) : this.gun.action === 'pump' ? V(-.02, -.05 + .05 * a, .33 - .15 * a) : V(.02, -.05 + .05 * a, .27 - .13 * a)); // out of view, so the arms can sit where they look best
     this.root.updateMatrixWorld(true);
     this.#hold(a, br, ph, w, k);
     this.#blink(dt);
@@ -229,12 +245,14 @@ export class HunterMotion {
     const c = clamp(this.cyc / this.gun.cycle, 0, 1), act = this.gun.action, work = c < 1 ? smooth(0, .12, c) * (1 - smooth(.88, 1, c)) : 0, eye = this.eyes(), E = this.gun.eyepiece, sc = this.gun.scope, R = this.rifle; let p, q, pa, qa;
     if (this.fp) {
       // carried low on the right; aimed: the scope comes up to the eye
-      const o = this.eye, F = this.feel, lag = 1 - .80 * a, rise = F.raise.x; p = V(-.092, o.y - .190, .545).add(V(Math.sin(ph) * .013 * w, -Math.abs(Math.sin(ph)) * .014 * w + br * .0024, Math.sin(2 * ph) * .006 * w)); q = euler(-.055 + br * .003, .150 + Math.sin(ph) * .022 * w, .06 + Math.sin(ph) * .020 * w);
+      const t0 = this.t, o = this.eye, F = this.feel, lag = 1 - .80 * a, rise = F.raise.x; p = V(-.092, o.y - .190, .545).add(V(Math.sin(ph) * .013 * w, -Math.abs(Math.sin(ph)) * .014 * w + br * .0024, Math.sin(2 * ph) * .006 * w)); q = euler(-.055 + br * .003, .150 + Math.sin(ph) * .022 * w, .06 + Math.sin(ph) * .020 * w);
       if (this.gun.type === 'pistol') { p.add(V(.030, .045, -.095)); q = euler(-.10 + br * .003, .16 + Math.sin(ph) * .022 * w, .04 + Math.sin(ph) * .020 * w); } else if (this.gun.type === 'bow') { p.add(V(.120, .000, .060)); q = euler(-.02 + br * .003, -.04 + Math.sin(ph) * .015 * w, .72 + Math.sin(ph) * .020 * w); } // the bow is canted, so the woods stay in view
       const cant = this.gun.cant || 0; pa = V(o.x + sc * Math.sin(cant), o.y - sc * Math.cos(cant), o.z + .085 - (this.gun.fpEye ?? E)); qa = euler(br * .0015, 0, cant); // a bow without a peep is tipped, so its handle leaves the target in view
       p.lerp(pa, a); q.slerp(qa, a);
       p.add(V(F.yaw.x * .16 * lag + F.side.x * .25, -F.pitch.x * .14 * lag + F.climb.x * .09 - .30 * rise, -F.push.x)); // it turns about the shoulder, so it shifts as well as swings
       q.multiply(euler((F.pitch.x * .55 * lag) - F.climb.x * (1 - .45 * a) + .85 * rise, F.yaw.x * .75 * lag + F.side.x, F.yaw.x * -.55 * lag + F.roll.x * (1 - .5 * a) - .35 * rise));
+      if (this.re) { const R = this.re, e = act === 'pump' ? smooth(0, .30, R.t) * (R.out ? 1 - smooth(R.out, R.out + .30, R.t) : 1) : smooth(0, .22, R.t) * (1 - smooth(1.32, 1.60, R.t)); if (act === 'pump') { p.add(V(.050 * e, .055 * e, .020 * e)); q.multiply(euler(-.14 * e, .10 * e, 1.05 * e)); } else { p.add(V(.055 * e, .125 * e, .010 * e)); q.multiply(euler(-.34 * e, .22 * e, .50 * e)); } }
+      if (this.gun.type === 'bow' && this.pull > .5) { const k = (this.pull - .5) * .0016 * this.calm; p.add(V(Math.sin(t0 * 23) * k * .5, Math.sin(t0 * 31 + 1) * k * .5, 0)); }      // the string hand and the bow arm pull against each other
       if (work && act === 'break') { const o = opened(c); p.add(V(.010 * work, .030 * work, -.03 * work)); q.multiply(euler(-.34 * o, -.16 * work, .10 * work)); } else if (work && act === 'pump') { p.add(V(.012 * work, .010 * work, -.012 * work)); q.multiply(euler(-.09 * work, -.05 * work, .16 * work)); } else if (work && act === 'bow') { q.multiply(euler(0, 0, .10 * work)); } else if (work) { const tip = act === 'lever' ? 1.7 : 1; p.add(V(.030 * work, .012 * work * tip, -.02 * work)); q.multiply(euler(-.10 * work, -.10 * work * tip, .30 * work * tip)); }
     } else {
       const ch = this.#world('Spine2'), cr = this.rest.Spine2, d = ch.q.clone().multiply(cr.q.clone().invert()), at = (v) => v.sub(cr.p).applyQuaternion(d).add(ch.p), sh = this.rest.RightArm.p;
@@ -250,6 +268,7 @@ export class HunterMotion {
     if (this.barrel) { const k = smooth(.008, .025, this.shot) * (1 - smooth(.06, .11, this.shot)); this.barrel.position.z = H(this.barrel).z - .004 * k; this.barrel.rotation.x = -.035 * k; }
     for (const A of this.arms) {
       const g = this.grip[A.s]; let hq = q.clone().multiply(g.q), hp = g.wrist.clone().applyQuaternion(q).add(p), kn = 0;
+      if (A.s === 'Left' && this.re && this.grip.Feed) kn = this.#feed(A, q, p, hq, hp); // off to the belt and back
       if (A.s === 'Left' && act === 'pump') hp.add(V(0, 0, -pumped(c) * this.gun.travel).applyQuaternion(q)); // it rides the fore-end
       if (A.s === 'Left' && act === 'break') { const x = opened(c) * this.gun.tilt, X = V(1, 0, 0), h = H(this.barrels); hp = g.wrist.clone().sub(h).applyAxisAngle(X, x).add(h).applyQuaternion(q).add(p); hq = q.clone().multiply(new Quaternion().setFromAxisAngle(X, x)).multiply(g.q); }
       if (A.s === 'Right' && act === 'break' && c < 1) { // thumb the lever over, then down to the pocket, two shells in, back to the grip
@@ -276,8 +295,24 @@ export class HunterMotion {
       const fq = basis(l.end.clone().sub(l.E), n).multiply(A.f), hw = hq.multiply(A.hand); // share the wrist's roll with the forearm
       const y = l.end.clone().sub(l.E).normalize(), straight = fq.clone().multiply(this.rest[A.s + 'Hand'].lq), dq = hw.clone().multiply(straight.invert()); let tw = 2 * Math.atan2(dq.x * y.x + dq.y * y.y + dq.z * y.z, dq.w); if (tw > Math.PI) tw -= 2 * Math.PI; if (tw < -Math.PI) tw += 2 * Math.PI;
       fq.premultiply(new Quaternion().setFromAxisAngle(y, tw * .55)); this.#setQ(A.s + 'ForeArm', fq); this.#setQ(A.s + 'Hand', hw);
-      for (const f in g.rot) { const bq = this.b[f].quaternion.copy(g.rot[f]); if (act === 'bow' && A.s === 'Right' && !this.release && this.shot < .5) bq.slerp(this.rest[f].lq, smooth(0, .02, this.shot) * .7); if (kn) bq.slerp(this.grip.Knob.rot[f], kn); if (pull && f.includes('RightHandIndex') && !kn) bq.multiply(new Quaternion().setFromAxisAngle(this.fingerAxis(f), pull * .22)); }
+      for (const f in g.rot) { const bq = this.b[f].quaternion.copy(g.rot[f]); if (act === 'bow' && A.s === 'Right' && !this.release && this.shot < .5) bq.slerp(this.rest[f].lq, smooth(0, .02, this.shot) * .7); if (kn) bq.slerp((A.s === 'Left' ? this.grip.Feed : this.grip.Knob).rot[f], kn); if (pull && f.includes('RightHandIndex') && !kn) bq.multiply(new Quaternion().setFromAxisAngle(this.fingerAxis(f), pull * .22)); }
     }
+  }
+  // the left hand's trip while reloading, in the gun's own space: it lets go, fetches a shell or a magazine from the belt and puts it in. Returns how far it has left its usual place
+  #feed(A, q, p, hq, hp) {
+    const R = this.re, F = this.grip.Feed, g = this.gun, X = V(0, 0, 0); let kn;
+    if (g.action === 'pump') {
+      const s = this.shell, h = H(s), u = (R.t - FEED[0]) / FEED[1], c = u < 0 ? 0 : R.out && R.t > R.out ? 1 : u % 1, belt = V(.055, -.30, -.02), mouth = V(0, h.y - .052, h.z - .055), inn = V(0, h.y - .004, h.z - .046), away = inn.clone().add(V(.004, -.030, -.010)); kn = smooth(.04, .30, R.t) * (R.out ? 1 - smooth(R.out, R.out + .26, R.t) : 1);
+      X.copy(u >= 1 ? away : belt).lerp(belt, smooth(0, .22, c)).lerp(mouth, smooth(.24, .50, c)).lerp(inn, smooth(.52, .66, c)); X.z += .046 * smooth(.64, .80, c) * (1 - smooth(.86, 1, c)); X.lerp(away, smooth(.86, 1, c));
+      const carried = u >= 0 && c < .80; if (carried) { s.position.copy(X); s.rotation.set(-.55 * (1 - smooth(.42, .64, c)), 0, 0); s.visible = c > .16; } else { s.position.copy(h); s.rotation.set(0, 0, 0); s.visible = this.left > 0; }
+      X.add(V(.030, -.062, -.088));
+    } else {
+      const m = this.mag, h = H(m), d = V(0, g.magdir[0], g.magdir[1]), belt = V(.10, -.26, -.06), t = R.t; kn = smooth(.10, .30, t) * (1 - smooth(1.12, 1.42, t)); const low = h.clone().addScaledVector(d, .125); low.x += .012;
+      X.copy(h).addScaledVector(d, .02).lerp(belt, smooth(.14, .42, t)).lerp(low, smooth(.50, .80, t)).lerp(h, smooth(.84, 1.02, t));
+      if (t < .52) { const f = Math.max(0, t - .16); m.position.copy(h).addScaledVector(d, 3.2 * f * f + .55 * f); m.rotation.set(-1.2 * f, 0, .6 * f); m.visible = f < .36; } else { m.visible = true; m.position.copy(X); const e = 1 - smooth(.62, .84, t); m.rotation.set(.35 * e, 0, -.4 * e); }
+      X.addScaledVector(d, .016);
+    }
+    const nq = q.clone().multiply(F.q), at = X.applyQuaternion(q).add(p).sub(A.palm.clone().applyQuaternion(nq)); hq.slerp(nq, kn); hp.lerp(at, kn); return kn;
   }
   fingerAxis(n) { const f = this.arms[1].fingers[0]; return f.ax.clone().applyQuaternion(this.rest[n].q.clone().invert()); }
   knobOffset(A, q) { // the knob sits between the bent index finger and the thumb
@@ -285,4 +320,7 @@ export class HunterMotion {
   }
   #blink(dt) { if (!this.blinkers) return; this.nextBlink -= dt; if (this.nextBlink < -.16) this.nextBlink = 1.8 + Math.random() * 4; const v = this.nextBlink < 0 ? Math.sin(-this.nextBlink / .16 * Math.PI) : 0; for (const m of this.blinkers) m.morphTargetInfluences[m.morphTargetDictionary.blink] = v; }
 }
+const FEED = [.30, .70]; // pump: seconds before the first shell, and for each one
+// how each kind jumps: back, up, aside, and round its own length
+const KICK = { rifle: [.060, .135, .030, .055], shotgun: [.074, .165, .036, .075], pistol: [.046, .250, .050, .110], bow: [-.090, -.300, .040, .300] };
 const BONES = Object.fromEntries(['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'ToeBase'].map((k) => [k, 1]));
