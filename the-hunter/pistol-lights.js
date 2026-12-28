@@ -8,7 +8,7 @@ export const TORCH = { uTorch: { value: new THREE.Color(0, 0, 0) }, uTorchP: { v
 // a bright middle, a soft edge, weaker with distance. p, n: the spot and which way it faces. o, d: the lamp and where it points, in the same space
 export const TORCH_GLSL = /* glsl */`
 uniform vec3 uTorch, uTorchP, uTorchD;
-vec3 torch(vec3 p, vec3 n, vec3 o, vec3 d) { vec3 v = p - o; float l = length(v); v /= max(l, .01); float c = dot(v, d); return uTorch * (.20 * smoothstep(.86, .95, c) + .80 * smoothstep(.962, .992, c)) * (.25 + .75 * max(-dot(n, v), 0.)) / (.25 + l * l * .0125); }
+vec3 torch(vec3 p, vec3 n, vec3 o, vec3 d) { vec3 v = p - o; float l = length(v); v /= max(l, .01); float c = dot(v, d); return uTorch * (.20 * smoothstep(.86, .95, c) + .80 * smoothstep(.962, .992, c)) * (.25 + .75 * max(-dot(n, v), 0.)) / (1.9 + l * l * .0115); }
 `;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const glowPic = () => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(.16, '#fff'); g.addColorStop(.32, 'rgba(255,255,255,.34)'); g.addColorStop(.6, 'rgba(255,255,255,.08)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c) };
@@ -26,7 +26,7 @@ export function createPistolLights({ scene, woods, gun, cam }) {
     update(dt, on) {
       const r = rail(), kind = on && r?.userData.kind; shown = !!kind; const T = TORCH.uTorch.value; T.setRGB(0, 0, 0); dot.visible = beam.visible = lens.visible = false; if (!kind) return;
       aimLine(r);  lens.position.copy(O).addScaledVector(D, .003); const dark = Math.max(U.uDark.value > .5 ? 1 : 0, U.uGloom.value * .5), see = Math.min(1, Math.max(0, .75 - D.dot(cam.getWorldDirection(at))));      // the lens only shows from the front
-      if (kind === 'light') { lens.material.color.setRGB(1, .96, .84).multiplyScalar(see); lens.visible = see > .02; lens.scale.setScalar(.05 + .05 * dark); if (dark > .05) { T.setRGB(1, .96, .87).multiplyScalar(2.0 * dark); TORCH.uTorchP.value.copy(O); TORCH.uTorchD.value.copy(D) } return }
+      if (kind === 'light') { lens.material.color.setRGB(1, .96, .84).multiplyScalar(see); lens.visible = see > .02; lens.scale.setScalar(.05 + .05 * dark); if (dark > .05) { T.setRGB(1, .96, .87).multiplyScalar(2.3 * dark); TORCH.uTorchP.value.copy(O); TORCH.uTorchD.value.copy(D) } return }
       if (!(turn++ & 1) || !hit) find(r); lens.material.color.setRGB(.10, 1, .20).multiplyScalar(see); lens.visible = see > .02; lens.scale.setScalar(.016); at.copy(O).addScaledVector(D, far);
       if (hit) { const d = at.distanceTo(cam.position), k = (.86 + .14 * Math.random()) * (dark > .5 ? .8 : 1.6) / (1 + d / 90); dot.visible = true; dot.position.copy(at).addScaledVector(D, -.03); dot.scale.setScalar(.030 + d * .0125); dot.material.color.setRGB(.10 * k, 1.5 * k, .22 * k) }
       if (dark > .3) { const p = beam.geometry.attributes.position; p.setXYZ(0, O.x, O.y, O.z); p.setXYZ(1, at.x, at.y, at.z); p.needsUpdate = true; beam.visible = true; beam.material.opacity = .07 * dark }
