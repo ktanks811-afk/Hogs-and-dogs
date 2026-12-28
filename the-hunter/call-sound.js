@@ -17,6 +17,10 @@ export const CREDITS = {
   bleat: { what: 'Bleat', by: 'Misti West', at: 'Pennsylvania, 2022', license: 'CC BY-NC 4.0', url: link(142529167), did: 'A young deer that had lost its mother, lowered and stretched to the length of a grown doe’s bleat.' },
   wheeze: { what: 'Snort-wheeze', by: 'Joanne Siderius', at: 'British Columbia, 2024', license: 'CC BY-NC 4.0', url: link(252317761), did: 'A buck marking a scrape, whole and in one piece.' },
   alarm: { what: 'Alarm snort', by: 'Kristi Zoebelein', at: 'Alabama, 2024', license: 'CC0', url: link(250326501), did: 'As recorded.' },
+  hen: { what: 'Hen turkey yelps', by: 'michelle_lopez and truthseqr', at: 'Texas and California', license: 'CC0', url: link(252651053), did: 'Wild hens, background noise turned down.' },
+  cluck: { what: 'Turkey clucks and purrs', by: 'annegp', at: 'Virginia', license: 'CC0', url: link(165915070), did: 'A feeding flock.' },
+  tom: { what: 'Gobbles', by: 'truthseqr', at: 'California', license: 'CC0', url: link(346698737), did: 'Wild gobblers.' },
+  putt: { what: 'Turkey alarm putts', by: 'jewels45', at: 'British Columbia', license: 'CC0', url: link(389697892), did: 'As recorded.' },
   antlers: { what: 'Antlers', by: 'bubolzpreserve', at: 'posted 2019', license: 'CC BY-NC 4.0', url: link(19992247), did: 'Whitetail bucks sparring. Light sparring is one unbroken stretch of it. For the hard fight, the long pauses are cut out and the hardest crash is put first.' },
 };
 export const LICENSES = { 'CC BY-NC 4.0': 'https://creativecommons.org/licenses/by-nc/4.0/', 'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/', CC0: 'https://creativecommons.org/publicdomain/zero/1.0/' };
@@ -43,7 +47,7 @@ export class CallSound {
   }
   // Fetch the files early (they are about 600 KB), so the first press of a button is not silent. Safe before a tap.
   preload() { for (const n of this.names) this.#file('call-' + n).catch(() => { }); }
-  #file(name) { const f = this.files ||= {}; return f[name] ||= fetch(`${this.base}${name}.mp3`).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(e => { delete f[name]; throw e; }); }
+  #file(name) { const f = this.files ||= {}; if (name.startsWith('call-t-')) return f[name] ||= (f.turkeys ||= fetch(new URL('../turkeys.json', new URL(this.base, document.baseURI))).then(r => r.json())).then(q => Uint8Array.from(atob(q.packed[name.slice(7)]), c => c.charCodeAt(0)).buffer).catch(e => { delete f[name]; delete f.turkeys; throw e }); return f[name] ||= fetch(`${this.base}${name}.mp3`).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(e => { delete f[name]; throw e; }); }
   #voice(name, at, rate = 1) {
     const a = this.ctx, b = this.clips[name]; if (!b) return null; const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), v = { s, f, g, rate };
     s.buffer = b; s.playbackRate.value = rate; f.type = 'lowpass'; f.Q.value = .5; f.frequency.value = 12000; s.connect(f).connect(g).connect(this.out); s.start(at); this.voices.add(v); s.onended = () => { this.voices.delete(v); g.disconnect(); }; return v;
@@ -71,6 +75,12 @@ export class CallSound {
 
 // What a hunter plays on each call. clips: [time, recording, speed, loudness]. notes: how the call is blown, for the hands and the reed: [start, length, breath, which].
 export const PLAYS = {
+  hencall: [
+    { id: 'hyelp', name: 'Yelps', turkey: true, says: 'A hen looking for company.', when: 'Any time', clips: [[0, 't-yelp-2', 1, .85]], pushes: [0, .33, .66, 1.0, 1.35, 1.7, 2.05] },
+    { id: 'hcluck', name: 'Cluck and purr', turkey: true, says: 'A hen that is content and feeding.', when: 'When he is close', clips: [[0, 't-cluck-1', 1, .7], [.75, 't-cluck-2', 1, .7], [1.4, 't-purr-1', 1, .8]], pushes: [0, .75, 1.4, 1.6, 1.8, 2.0] },
+    { id: 'hcut', name: 'Cutting', turkey: true, says: 'A fired-up hen. Loud and fast.', when: 'When he is far off or not answering', clips: [[0, 't-cluck-1', 1.08, 1.1], [.2, 't-cluck-2', 1.1, 1.1], [.36, 't-cluck-3', 1.06, 1.15], [.62, 't-cluck-1', 1.12, 1.1], [.78, 't-cluck-2', 1.08, 1.1], [1.0, 't-cluck-3', 1.1, 1.15], [1.35, 't-yelp-1', 1.05, 1.05]], pushes: [0, .2, .36, .62, .78, 1.0, 1.35, 1.7, 2.05, 2.4, 2.75, 3.1] },
+    { id: 'hgob', name: 'Gobble', turkey: true, says: 'Another gobbler on his ground.', when: 'To stir up a boss bird', clips: [[0, 't-gobble-1', 1.03, .9]], pushes: [0, .12, .24, .36, .48, .6, .72, .84] },
+  ],
   grunt: [
     { id: 'contact', name: 'Contact grunt', tone: 0, says: 'One short grunt. “A buck is over here.”', when: 'All season, to turn a deer that is walking by', clips: [[0, 'grunt', 1, .85]], notes: [[0, .42, .55]] },
     { id: 'tending', name: 'Tending grunts', tone: 0, says: 'Grunts in step with a buck trailing a doe. The last one runs long.', when: 'The rut', clips: [[0, 'grunt-short', 1, .6], [.62, 'grunt', 1.04, .66], [1.24, 'grunt-short', .97, .62], [1.84, 'grunt', 1.02, .72], [2.5, 'grunt-short', 1.03, .7], [3.08, 'grunt-long', .97, .95]], notes: [[0, .28, .5], [.62, .38, .55], [1.24, .28, .5], [1.84, .38, .6], [2.5, .28, .55], [3.08, .92, .78]] },

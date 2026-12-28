@@ -42,6 +42,11 @@ export const JOBS = [         // level: when it can turn up. own: weapons or gea
   { id: 'bow8', name: 'Eight with a bow', what: 'Tag a buck with 8 points or more, using a bow', own: ['recurve', 'compound'], level: 3, pay: 550, xp: 420, test: e => buck(e) && e.f.points >= 8 && e.c.type === 'bow' },
   { id: 'hogs', name: 'Hog trouble', what: 'Tag 3 wild hogs in the swamp or on the farm', n: 3, level: 1, pay: 260, xp: 210, test: e => wild(e, 'hog') },
   { id: 'ducks', name: 'Duck supper', what: 'Bring in 4 ducks. A shotgun works best', n: 4, own: ['pump12', 'double12'], level: 1, pay: 160, xp: 150, test: e => wild(e, 'duck') },
+  { id: 'gobbler', name: 'Thunder chicken', what: 'Tag a gobbler. Aim at the head and neck', level: 1, pay: 260, xp: 210, test: e => wild(e, 'turkey') },
+  { id: 'yelp', name: 'Talk turkey', what: 'Bring a gobbler within 35 yards with the turkey call', own: ['hencall'], level: 1, pay: 140, xp: 150, test: e => e.kind === 'gobbler' && e.yards <= 35 },
+  { id: 'beard', name: 'Paintbrush', what: 'Tag a gobbler with a beard of 10 inches or more', level: 3, pay: 380, xp: 290, test: e => wild(e, 'turkey') && e.f.beardIn >= 10 },
+  { id: 'spurs', name: 'Limb hanger', what: 'Tag a gobbler with spurs of 1.25 inches or more', level: 4, pay: 480, xp: 360, test: e => wild(e, 'turkey') && e.f.spurIn >= 1.25 },
+  { id: 'bowbird', name: 'Close work', what: 'Tag a gobbler with a bow', own: ['recurve', 'compound'], level: 4, pay: 560, xp: 420, test: e => wild(e, 'turkey') && e.c.type === 'bow' },
   { id: 'coyote', name: 'Song dog', what: 'Tag a coyote in the swamp or on the farm', level: 2, pay: 240, xp: 200, test: e => wild(e, 'coyote') },
   { id: 'tusks', name: 'Long teeth', what: 'Tag a boar with tusks of 3 inches or more', level: 3, pay: 420, xp: 320, test: e => wild(e, 'hog') && e.f.tuskIn >= 3 },
   { id: 'far', name: 'Across the field', what: 'Tag a deer shot from 120 yards or more', level: 3, pay: 320, xp: 260, test: e => any(e) && e.c.yards >= 120 },
@@ -64,7 +69,7 @@ export const AREAS = { house: 2, bow: 2, crossing: 2, ford: 2, ladder: 3, bottom
 const PERKS = { 4: 'Record deer seen that morning are marked on your map', 6: 'Quiet steps: deer notice you 5% later', 8: 'A record tip', 9: 'Tagged deer pay 10% more', 10: 'A record tip', 11: 'Quieter steps: deer notice you 10% later', 12: 'A record tip', 13: 'Tagged deer pay 20% more', 14: 'A record tip', 15: '3 record tips' }, TIPS = { 8: 1, 10: 1, 12: 1, 14: 1, 15: 3 }, TOP = NAMES.length, BOARD = 4;
 export const xpFor = level => { let n = 0; for (let k = 1; k < level; k++) n += 20 + 80 * k + 8 * k * k; return n };      // 108, 320, 652, 1,120 ... 16,800 for the last
 export const levelOf = xp => { let l = 1; while (l < TOP && xp >= xpFor(l + 1)) l++; return l };
-export const tagXP = f => f.name === 'Fawn' ? 5 : Math.round((20 + (+f.rating || 0) + (f.tier === 'Record' ? 200 : f.tier === 'Trophy' ? 50 : 0)) * ({ hog: .7, coyote: .7, duck: .2 }[f.animal] || 1));
+export const tagXP = f => f.name === 'Fawn' ? 5 : Math.round((20 + (+f.rating || 0) + (f.tier === 'Record' ? 200 : f.tier === 'Trophy' ? 50 : 0)) * ({ turkey: .8, hog: .7, coyote: .7, duck: .2 }[f.animal] || 1));
 const ALL = Object.fromEntries([...STORY, ...JOBS].map(j => [j.id, j])), SEASON = { fall: 'fall', prerut: 'before the rut', rut: 'the rut' }, money = n => '$' + n.toLocaleString('en-US'), num = n => Math.floor(n).toLocaleString('en-US');
 
 const LOOKS = `
