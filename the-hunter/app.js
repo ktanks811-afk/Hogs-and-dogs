@@ -19,9 +19,11 @@ async function files() {
 
 // ---------- install: a button where the browser offers one, the steps on an iPhone or iPad ----------
 const installed = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true, apple = 'standalone' in navigator && navigator.maxTouchPoints > 1;
-if (!installed && apple) { $('addhow').hidden = false }
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); if (installed) return; const b = $('add'); b.hidden = false; b.onclick = async () => { b.hidden = true; e.prompt() } });
-addEventListener('appinstalled', () => { $('add').hidden = true });
+// the opening screen says it too, because a player can make a hunter from there without seeing the hunt's own menu
+const front = $('front'), say = (tag, text) => { const e = document.createElement(tag); e.className = 'install'; e.textContent = text; front?.append(e); return e };
+if (!installed && apple) { $('addhow').hidden = false; say('p', $('addhow').textContent) }
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); if (installed) return; front?.querySelector('.install')?.remove(); const L = [$('add'), say('button', 'Install the game')], gone = () => { L[0].hidden = true; L[1].remove() }; L[0].hidden = false; for (const b of L) b.onclick = () => { gone(); e.prompt() } });
+addEventListener('appinstalled', () => { $('add').hidden = true; front?.querySelector('.install')?.remove() });
 
 // ---------- sound and updates when the player leaves and comes back (never while they are making their hunter) ----------
 const wake = () => { const c = window.hunt?.sound?.ctx; if (c && c.state !== 'running' && c.state !== 'closed') c.resume().catch(() => { }) };

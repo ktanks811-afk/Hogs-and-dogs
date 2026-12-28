@@ -1,0 +1,41 @@
+/* the opening screen: a trail sign over the living woods, which the game draws into #view behind it. Sized from the #front box (cq units) */
+#front{--cream:#f4e8cb;position:absolute;inset:0;overflow:hidden;container-type:size;color:var(--cream);font:500 16px/1.35 "Zilla Slab",Rockwell,Georgia,serif;-webkit-user-select:none;user-select:none}
+#front *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+/* the picture: a still of the first view at once, then the living one over it */
+#front .still{position:absolute;inset:-3%;background:#1a0f09 var(--still) 60% 50%/cover;animation:f-creep 16s ease-out both}
+#front .view{position:absolute;inset:0;touch-action:none;cursor:grab}#front .veil{position:absolute;inset:0;background:#0b0806;opacity:0;transition:opacity .32s;pointer-events:none}#front[data-cut] .veil{opacity:1}
+#front[data-live] .still{opacity:0;transition:opacity 1.6s;animation-play-state:paused}#front[data-again] .still{display:none}
+#front .shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#0c0a08b8,#0c0a0880 24%,#0c0a0800 52%)}
+@keyframes f-creep{from{transform:scale(1)}to{transform:scale(1.05)}}
+/* the sign */
+#front .side{position:absolute;left:max(4cqw,var(--sl) + 14px);top:max(4cqh,var(--st));bottom:max(4cqh,var(--sb));width:clamp(270px,33cqw,430px);display:flex;flex-direction:column;justify-content:center;pointer-events:none}#front .side>*{pointer-events:auto}
+#front h1{font-size:clamp(38px,min(5.9cqw,15cqh),92px);line-height:.95;margin:0;white-space:nowrap;font-weight:700;text-shadow:0 2px 18px #0009}
+#front .now{margin:.4em 0 clamp(8px,3cqh,26px);font-size:clamp(15px,1.5cqw,20px);line-height:1.25;color:#efe0bb;text-shadow:0 1px 6px #000c}
+#front .post{position:relative;padding-left:clamp(4px,1cqw,14px)}#front .post::before{content:"";position:absolute;left:clamp(24px,3.4cqw,46px);top:-6px;bottom:-70cqh;width:clamp(16px,1.9cqw,26px);background:url(img/sign-post.webp) 0 0/100% 900px;filter:drop-shadow(3px 2px 5px #0008)}
+#front .boards{position:relative;display:grid;gap:clamp(5px,1.5cqh,12px);justify-items:start}
+#front .board{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;width:88%;min-height:clamp(44px,11cqh,66px);padding:4px 34px 5px clamp(18px,2cqw,28px);border:0;border-radius:0;color:var(--cream);font:600 clamp(18px,1.9cqw,27px)/1.05 "Zilla Slab",Rockwell,Georgia,serif;text-align:left;text-decoration:none;cursor:pointer;touch-action:manipulation;background:url(img/sign-a.webp) 0 0/100% 100%;filter:drop-shadow(0 4px 5px #0009);transform:rotate(var(--r,0deg));transform-origin:46px 50%;transition:transform .35s cubic-bezier(.3,1.7,.5,1)}
+/* letters painted by hand and worn along the grain */
+#front .board span{white-space:nowrap;flex:none;letter-spacing:.01em;text-shadow:0 -1px 1px #000a,0 1px 0 #ffffff24;-webkit-mask:url(img/sign-wear.webp) var(--x,0) var(--y,0)/420px 105px;mask:url(img/sign-wear.webp) var(--x,0) var(--y,0)/420px 105px;padding:.12em 0}#front .board small{text-shadow:0 1px 2px #000c;font-size:clamp(14px,1.2cqw,17px);font-weight:500;color:#ecd8a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#front .board:nth-child(1){width:100%;--r:-1.1deg;--y:30px}#front .boards .board:nth-child(2){background-image:url(img/sign-a.webp);--r:.7deg;--x:-120px;--y:90px}#front .boards .board:nth-child(3){background-image:url(img/sign-b.webp);width:81%;--r:-.6deg;--x:-40px;--y:170px}#front .boards .board:nth-child(4){background-image:url(img/sign-c.webp);width:90%;--r:.9deg;--x:-210px;--y:240px}#front .boards .board:nth-child(5){background-image:url(img/sign-d.webp);width:84%;--r:-.8deg;--x:-80px;--y:310px}
+#front .board:is(.hunt,.go){color:#1d0b03;font-weight:700;background-image:url(img/sign-hunt.webp)}#front .board.go{background-image:url(img/sign-go.webp)}#front .board.go span{-webkit-mask:none;mask:none}#front .board:is(.hunt,.go) span{text-shadow:0 1px 0 #ffffff30}#front .board.hunt{min-height:clamp(52px,14cqh,84px);font-size:clamp(23px,2.6cqw,36px)}#front .board:is(.hunt,.go) small{color:#3a1a08;font-weight:600}
+#front:not([data-place=home]) .tip{display:none}
+@media(hover:hover){#front .board:hover{transform:rotate(calc(var(--r,0deg) * -1.6)) translateX(5px)}}#front .board:active{transform:rotate(calc(var(--r,0deg) * -2)) translateX(3px)}
+#front :is(.board,.sky button):focus-visible{outline:3px solid var(--cream);outline-offset:3px}
+#game[data-pad] #front :is(.board,.sky button):focus{outline:4px solid var(--cream);outline-offset:3px}
+/* one place on the property */
+#front .panel{position:relative;display:grid;gap:clamp(8px,2.4cqh,18px);justify-items:start}#front .panel:empty{display:none}#front:not([data-place=home]) :is(.boards,h1,.now){display:none}#front:not([data-place=home]) .post::before{display:none}
+#front .panel>*{animation:f-in .35s ease-out both}@keyframes f-in{from{opacity:0;transform:translateX(-14px)}}
+#front h2{font-size:clamp(32px,min(4.6cqw,12cqh),62px);line-height:1;margin:0;font-weight:700;outline:0;text-shadow:0 2px 14px #000a}
+#front .panel p{margin:0;font-size:clamp(16px,1.6cqw,21px);line-height:1.3;max-width:30em;text-shadow:0 1px 6px #000c}
+#front .panel .board{width:min(100%,270px)}#front .panel .back{width:128px;--r:.8deg;background-image:url(img/sign-back.webp);padding:4px 26px 5px 34px;min-height:44px}
+#front .faces{display:flex;gap:8px}#front .faces:empty{display:none}#front .faces img{width:clamp(58px,6.6cqw,96px);aspect-ratio:4/5;object-fit:cover;object-position:50% 20%;border-radius:4px;border:3px solid var(--cream)}
+#front .goods{display:flex;gap:8px;width:min(100%,430px);overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;touch-action:pan-x;border-radius:4px}#front .goods div{flex:0 0 118px;scroll-snap-align:start;background:var(--deep);border-radius:4px;overflow:hidden;padding-bottom:7px}#front .goods img{display:block;width:100%;height:clamp(52px,15cqh,84px);object-fit:cover}#front .goods :is(b,small){display:block;padding:5px 9px 0;font-size:15px;line-height:1.1;white-space:nowrap}#front .goods small{color:#ffa35c;font-weight:600}
+#front .wall{list-style:none;margin:0;padding:0;display:grid;gap:7px;width:min(100%,400px)}#front .wall li{display:flex;align-items:center;gap:14px;background:#2b1a10e0;border-radius:4px;padding:6px 14px}#front .wall b{font-size:32px;line-height:1;color:#ffa35c;min-width:1.2em}#front .wall span{font-weight:600;font-size:17px;line-height:1.15}#front .wall small{display:block;font-size:14px;font-weight:500;color:#e2cf9f}
+#front .jobs li{justify-content:space-between}#front .jobs b{font-size:20px}
+/* hour, weather, sound */
+#front .sky{position:absolute;right:max(14px,var(--sr));top:max(12px,var(--st));display:flex;gap:8px}#front .sky button{min-height:44px;padding:0 14px;border:0;border-radius:6px;background:#120d09a6;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:var(--cream);font:600 16px/1 "Zilla Slab",Rockwell,Georgia,serif;cursor:pointer;touch-action:manipulation}#front .sky button[aria-pressed=true]{background:var(--cream);color:var(--deep)}
+#front .tip{position:absolute;right:max(20px,var(--sr));bottom:max(18px,var(--sb));margin:0;font-weight:600;font-size:17px;text-shadow:0 1px 5px #000,0 0 14px #000;opacity:0;transition:opacity .5s;pointer-events:none}#front .tip[data-on="1"]{opacity:1}
+#front .wait{position:absolute;right:max(20px,var(--sr));bottom:max(18px,var(--sb));margin:0;font-weight:600;text-shadow:0 1px 5px #000,0 0 14px #000}#front[data-live] .wait{display:none}
+/* a short phone with the browser's bars showing */
+@container (max-height:352px){#front .now,#front .jobs li:nth-child(3){display:none}#front h1{margin-bottom:8px}}
+@media(prefers-reduced-motion:reduce){#front *{animation:none!important;transition:none!important}}

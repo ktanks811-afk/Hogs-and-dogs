@@ -139,6 +139,7 @@ export function createMissions({ $, save, keepIt, life, old = false, random = Ma
   };
   const rumor = a => a.rumor ||= { x: a.x + (random() - .5) * 60, z: a.z + (random() - .5) * 60 };      // where it was seen that morning, not where it is now
   // ---------- the trail map: places not open yet, and where a record deer was seen ----------
+  M.list = () => active().slice(0, 3).map(j => ({ name: j.name, what: j.what, pay: pays(j).pay }));      // for the opening screen
   M.needs = id => AREAS[id] || 1; M.open = id => P().all || !AREAS[id] || !!P().seen[id] || M.level >= AREAS[id]; M.why = s => `${s.name}: walk there once, or reach level ${M.needs(s.id)}`;
   M.chart = canvas => {
     if (!H) return; const k = canvas.width / 500, c = canvas.getContext('2d'), at = v => (v + 250) * k; [...$('list').children].forEach((b, i) => { const s = spots[i]; if (!s) return; const shut = !M.open(s.id); b.toggleAttribute('data-shut', shut); b.querySelector('small')?.remove(); if (shut) b.append(el('small', `Level ${M.needs(s.id)}`)) });

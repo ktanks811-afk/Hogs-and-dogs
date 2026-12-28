@@ -19,18 +19,18 @@ export const windU = { uTrail: { value: null }, uRoll: { value: new THREE.Vector
 export function createGrass({ map, U, patch, parent, quality }) {
   const phone = quality === 'phone', R = phone ? [5, 13, 34] : [8, 22, 50], ground = drawnGround(map);
   // ---------- blades of one patch: position = where in the patch (0 to 1) and how far up the blade; bl = side, three dice ----------
-  const RINGS = [{ size: 1.5, n: phone ? 480 : 700, seg: 3, w: .0056, cap: 110 }, { size: 3, n: phone ? 640 : 900, seg: 2, w: .0098, cap: 90 }, { size: 6, n: phone ? 900 : 1300, seg: 1, w: .024, cap: 130 }];
+  const RINGS = [{ size: 1.5, n: phone ? 860 : 1500, seg: 3, w: .0036, cap: 110 }, { size: 3, n: phone ? 1000 : 1700, seg: 2, w: .0062, cap: 90 }, { size: 6, n: phone ? 1200 : 2000, seg: 1, w: .018, cap: 130 }];
   RINGS.push(...RINGS.map((r, k) => ({ ...r, ring: k, wild: true, n: Math.round(r.n * [.50, .42, .30][k]) }))); RINGS.forEach((r, k) => { r.ring ??= k });      // the second three are for thin wild grass, so nothing is spent on blades that would not grow
   const mesh = r => {
-    const P = [], B = [], I = [], d = rng(r.n * 7 + r.seg), side = Math.ceil(Math.sqrt(r.n)); for (let k = 0; k < r.n; k++) { const u = (k % side + d()) / side, v = (Math.floor(k / side) + d()) / Math.ceil(r.n / side), q = [d(), d(), d()], b = P.length / 3; for (let s = 0; s <= r.seg; s++) for (const e of s === r.seg ? [0] : [-1, 1]) { P.push(u, s / r.seg, v); B.push(e, ...q) } for (let s = 0; s < r.seg; s++) { const a = b + s * 2; if (s === r.seg - 1) I.push(a, a + 1, a + 2); else I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3) } }
+    const P = [], B = [], I = [], d = rng(r.n * 7 + r.seg), side = Math.ceil(Math.sqrt(r.n)), order = Array.from({ length: r.n }, (_, i) => i); for (let i = r.n - 1; i > 0; i--) { const j = Math.floor(d() * (i + 1)); [order[i], order[j]] = [order[j], order[i]] } for (const k of order) { const u = (k % side + d()) / side, v = (Math.floor(k / side) + d()) / Math.ceil(r.n / side), q = [d(), d(), d()], b = P.length / 3; for (let s = 0; s <= r.seg; s++) for (const e of s === r.seg ? [0] : [-1, 1]) { P.push(u, s / r.seg, v); B.push(e, ...q) } for (let s = 0; s < r.seg; s++) { const a = b + s * 2; if (s === r.seg - 1) I.push(a, a + 1, a + 2); else I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3) } }
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('bl', new THREE.Float32BufferAttribute(B, 4)); g.setIndex(I);
     r.at = ['iA', 'iB', 'iC'].map(k => { const a = new THREE.InstancedBufferAttribute(new Float32Array(r.cap * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a }); g.instanceCount = 0; return g;
   };
-  const uPx = { value: .001 };
+  const uPx = { value: .001 }, uWide = { value: 1 };      // uWide: fewer blades are drawn a little wider
   RINGS.forEach(r => {
     const i = r.ring, lo = i ? R[i - 1] : 0, hi = R[i], mat = patch(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), {
-      key: 'blade' + i + !!r.wild, inst: true, thin: true, self: 'vI.w', soak: '.3', uniforms: { uPx }, head: 'varying vec4 vB;\n', ...(i === 2 ? {} : { rough: '.52', gloss: '.6', env: '.40' }),
-      vhead: 'attribute vec4 bl, iC; varying vec4 vB; uniform vec3 uEye; uniform float uPx;\n',
+      key: 'blade' + i + !!r.wild, inst: true, thin: true, self: 'vI.w', soak: '.3', uniforms: { uPx, uWide }, head: 'varying vec4 vB;\n', ...(i === 2 ? {} : { rough: '.52', gloss: '.6', env: '.40' }),
+      vhead: 'attribute vec4 bl, iC; varying vec4 vB; uniform vec3 uEye; uniform float uPx, uWide;\n',
       // iA = corner x, corner z, size, kind and seed      iB = thickness at the corners      iC = height at the corners
       vnormal: /* glsl */`
         float kind = floor(iA.w), seed = fract(iA.w), far = 0.; vec2 q = position.xz; if (seed > .5) q = q.yx; if (fract(seed * 4.) > .5) q.x = 1. - q.x; if (fract(seed * 8.) > .5) q.y = 1. - q.y;
@@ -45,7 +45,7 @@ export function createGrass({ map, U, patch, parent, quality }) {
         lean = lean * (1. - .5 * down) + away + vec2(cos(a0 * 1.3 + c1.g * 9.), sin(a0 * 1.3 + c1.g * 9.)) * down * .95; float m = length(lean); if (m > 1.15) { lean *= 1.15 / m; m = 1.15; }
         float up2 = t * (1. - .34 * m * m * t); vec2 dirB = lean * t * t * .78; vec3 along = normalize(vec3(lean * 1.56 * t + 1e-4, 1. - .68 * m * m * t).xzy); vec3 toEye = uEye - vec3(at.x, gy + tall * .5, at.y); toEye /= max(length(toEye), .01);
         vec3 wide = normalize(cross(along, normalize(vec3(cos(a0 + 1.1), .15, sin(a0 + 1.1)) + toEye * ${i ? '1.6' : '.75'})));      // blades turn a little toward you, so few are seen as a bare edge
-        float width = max(${r.w.toFixed(4)} * (.7 + .6 * bl.y) * mix(1., .72, tan1), dist * uPx * .62) * ${r.seg === 1 ? '1.' : '(1. - .62 * t * t)'} * step(.004, tall);
+        float width = max(${r.w.toFixed(4)} * uWide * (.7 + .6 * bl.y) * mix(1., .72, tan1), dist * uPx * .62) * ${r.seg === 1 ? '1.' : '(1. - .62 * t * t)'} * step(.004, tall);
         vec3 bPos = vec3(at.x + dirB.x * tall, gy - .012 + up2 * tall, at.y + dirB.y * tall) + wide * bl.x * width; vec3 bn = normalize(cross(wide, along)); if (bn.y < 0.) bn = -bn;
         vec3 objectNormal = normalize(mix(bn + wide * bl.x * .55, vec3(0., 1., 0.), ${['.42', '.60', '.82'][i]})); vShade = 1.; vI = vec4(a0, bl.y, kind, gy); vB = vec4(t, bl.x, bl.z, clump + g * .0); vBand = vec3(blow, down, D);`,
       vert: 'vec3 transformed = bPos;',
@@ -92,5 +92,6 @@ export function createGrass({ map, U, patch, parent, quality }) {
     for (let n = 0; n < life.length; n++) { let v = life[n]; if (v > 0) { v = v * fall - out; if (v < .01) v = 0; else live = true; life[n] = v; td[n] = v * 255 } else td[n] = 0 } tex.needsUpdate = true;
   }
   const wipe = () => { life.fill(0); td.fill(0); tex.needsUpdate = true };
-  return { lay, tread, update, wipe, rings: RINGS, uPx, R };
+  let lush = 1; const setLush = k => { lush = k; uWide.value = 1 + (1 - k) * .9; for (const r of RINGS) r.g.setDrawRange(0, Math.floor(r.g.index.count / (r.seg * 6 - 3) * k) * (r.seg * 6 - 3)) };      // the share of blades drawn, 0 to 1
+  return { get lush() { return lush }, set lush(k) { if (k !== lush) setLush(k) }, lay, tread, update, wipe, rings: RINGS, uPx, R };
 }

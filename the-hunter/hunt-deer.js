@@ -5,7 +5,7 @@
 //   hit.path lists every bone and organ the bullet went through, nearest first; hit.stop is where it stopped (or null)
 // Behavior is deer-society.js. Hits test the deer's own hide, then the bones and organs of deer-anatomy.js along the line of the shot. deer-ragdoll.js drops it.
 import * as THREE from 'three';
-import { DeerPen } from './deer-body.js'; import { DeerMotion } from './deer-motion.js'; import { DeerSociety, brainFor } from './deer-society.js'; import { drawnGround } from './ground.js'; import { rate } from './herd.js'; import { anatomy, coatHit, through } from './deer-anatomy.js'; import { Ragdoll } from './deer-ragdoll.js';
+import { DeerPen } from './deer-body.js'; import { DeerMotion } from './deer-motion.js'; import { DeerSociety, brainFor } from './deer-society.js'; import { drawnGround } from './ground.js'; import { rate } from './herd.js'; import { anatomy, coatHit, through } from './deer-anatomy.js'; import { Ragdoll } from './deer-ragdoll.js'; import { createFur } from './front-fur.js';
 
 const MODELS = ['doe-old', 'doe-adult', 'doe-young', 'buck-mature', 'buck-wide', 'buck-tall', 'buck-eight', 'buck-yearling', 'buck-spike'], clamp = (x, a, b) => Math.min(b, Math.max(a, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x) };
 // chance per hunt that a big deer is a record one. Kimari wants them hard to find; the numbers are starting points
@@ -104,8 +104,14 @@ export async function createDeer({ scene, cam, woods, map, phone, sound, random 
       const [lit, open] = shadeAt(ax, az), own = clamp((34 - 6 - Math.hypot(ax - T.x, az - T.z)) / 8, 0, 1), U = a.body.U, L = lit + (1 - lit) * own; U.uLit.value += (L - U.uLit.value) * .12; U.uSky.value += (.60 + .45 * open - U.uSky.value) * .12; if (!inView) { dark.array[i * 2] = dark.array[i * 2 + 1] = 0; i++; continue }
       const m = a.m, z = m.size; if (a.down) { const k = smooth(.2, .7, a.fell), q = a.lay ?? a.yaw, l = a.out ?? q; blob(i * 2, ax + Math.cos(l) * .16 * z * k, az - Math.sin(l) * .16 * z * k, q, 1.5 * z, (.7 + .4 * k) * z, .62 * k + .3); dark.array[i * 2 + 1] = 0; i++; continue }
       const down = m.pose.dropH > .2, k = down ? .72 : .50, air = clamp(m.off * 1.4, 0, .8), H = (down ? .45 : .85) * z, len = Math.min(H * Math.hypot(s[0], s[2]) / low, 2.6); blob(i * 2, a.x - Math.cos(a.yaw) * .03, a.z, a.yaw, 1.45 * z * (1 + air), .62 * z * (1 + air), k * (1 - air)); blob(i * 2 + 1, a.x + Math.cos(sy) * len * .55, a.z - Math.sin(sy) * len * .55, sy, len + .9 * z, (.55 + .5 * Math.abs(Math.sin(a.yaw - sy))) * z, .42 * lit * (1 - air * .5)); i++ }
-    blobs.count = i * 2; blobs.instanceMatrix.needsUpdate = dark.needsUpdate = true; if (seen) wires();
+    blobs.count = i * 2; blobs.instanceMatrix.needsUpdate = dark.needsUpdate = true; comb(zoom); if (seen) wires();
   };
+  // real hair on the deer that fill the picture, which mostly means through the scope: one on a phone, two on a computer. D.hair = false leaves it out
+  D.hair = true; const hairy = []; const comb = zoom => {
+    hairy.length = 0; if (D.hair && !D.hidden) for (const a of D.all) if (!a.wild && a.inView && a.body.near.visible && a.dist / zoom < (phone ? 4.5 : 7)) hairy.push(a); hairy.sort((a, b) => a.dist - b.dist); hairy.length = Math.min(hairy.length, phone ? 1 : 2);
+    for (const a of D.all) { if (hairy.includes(a)) a.body.fur ||= D.fur(a.body); a.body.fur?.show(hairy.includes(a)) } };
+  D.fur = body => createFur(body, { layers: phone ? 7 : 12, sun: woods.uniforms.uSun, sunCol: woods.uniforms.uSunCol, wind: woods.uniforms.uTime });
+  D.away = () => { for (const a of D.all) { a.body.fur?.show(false); a.body.see(2) } blobs.count = 0 };      // out of sight until the next dress()
   D.sounds = () => { sound.listen(cam); for (const a of herd.deer) if (a.dist < 50) a.voice.update() };
   // ---------- hit shapes: the hide as wire, with the bones and organs a bullet is tested against ----------
   let seen = null; const look = [new THREE.MeshBasicMaterial({ color: 0x3fd06a, wireframe: true, fog: false, transparent: true, opacity: .30 }), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthTest: false, transparent: true, opacity: .9 })];

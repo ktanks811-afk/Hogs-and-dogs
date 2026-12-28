@@ -29,10 +29,10 @@ import { HALF, EDGE, creekX, hash, noise, rng } from './woods-map.js';
 const QUALITY = { phone: { hero: 7, near: 19, mid: 46, cover: 25, shadow: 1536, fine: 1536, ring: 11, taps: 8, far: 250 }, desktop: { hero: 12, near: 30, mid: 70, cover: 34, shadow: 2048, fine: 2048, ring: 14, taps: 12, far: 330 } };
 export const TIMES = {
   dawn: { label: 'First light', az: 104, el: 12, sun: [.52, .66, 1], power: .075, sky: [.34, .47, .86], ground: [.20, .19, .22], amb: .115, zenith: [.010, .018, .052], horizon: [.052, .060, .098], haze: .0088, dark: 1 },
-  sunrise: { az: 116, el: 8, sun: [1, .60, .32], power: 4.69, sky: [.62, .66, .80], ground: [.34, .25, .18], amb: 1.98, zenith: [.22, .36, .62], horizon: [.86, .66, .50], haze: .0098 },
+  sunrise: { az: 116, el: 8, sun: [1, .66, .38], power: 4.69, sky: [.56, .68, .92], ground: [.34, .25, .18], amb: 2.3, zenith: [.22, .36, .62], horizon: [.60, .64, .70], haze: .0072 },
   morning: { az: 132, el: 25, sun: [1, .85, .66], power: 5.82, sky: [.60, .72, .92], ground: [.36, .28, .20], amb: 2.15, zenith: [.13, .29, .60], horizon: [.66, .74, .80], haze: .0046 },
   midday: { az: 182, el: 37, sun: [1, .94, .84], power: 6.11, sky: [.60, .74, .96], ground: [.38, .30, .22], amb: 2.24, zenith: [.10, .26, .58], horizon: [.60, .73, .86], haze: .0040 },
-  evening: { az: 238, el: 13, sun: [1, .67, .38], power: 5.40, sky: [.60, .66, .84], ground: [.38, .27, .18], amb: 1.98, zenith: [.16, .29, .56], horizon: [.88, .70, .52], haze: .0062 },
+  evening: { az: 238, el: 13, sun: [1, .67, .38], power: 5.40, sky: [.56, .66, .90], ground: [.38, .27, .18], amb: 2.2, zenith: [.16, .29, .56], horizon: [.70, .64, .62], haze: .0054 },
 };
 const MAPSIZE = EDGE * 2;
 
@@ -320,7 +320,7 @@ export async function createWoods(renderer, { map, quality = 'phone', base = './
         const own = map.plantAt?.(x, z, q, r); if (own) { put(x, z, own[1], own[0]); continue } if (own === false) continue;      // a place's own undergrowth
         if (e > -5 && q < .06) { put(x, z, .7 + r() * .6, r() < .75 ? CELL.sedge : CELL.briar); continue }                                        // broomsedge and briars along the field edge
         if (zone === 'bedding') { if (q < .16) { put(x, z, .7 + r() * .75, r() < .66 ? CELL.sedge : r() < .75 ? CELL.briar : CELL.twigA); continue } }
-        else if (cd < 15 && noise(x * .045, z * .045, 72) > .16 && td > 1.7) { if (q < .15) { put(x, z, 1.3 + r() * 1.2, CELL.cane); continue } }                     // canebrake
+        else if (cd < 15 && noise(x * .045, z * .045, 72) > .16 && td > 1.7) { if (q < .15) { const k = r(); put(x, z, .7 + 2.1 * k * k, CELL.cane); continue } }                     // canebrake
         else if (rd < 5.5 && q < .035) { put(x, z, .45 + r() * .5, r() < .7 ? CELL.sedge : CELL.briar); continue }
         else { const f = noise(x * .09, z * .09, 73); if (q < .010 + .02 * Math.max(0, f)) { const a = r(), wet = cd < 60; put(x, z, a < .5 ? .38 + r() * .3 : .55 + r() * .75, a < (wet ? .55 : .25) ? CELL.fern : a < .52 ? CELL.briar : a < .74 ? CELL.twigA : a < .9 ? CELL.twigB : CELL.sedge); continue } }
       } 

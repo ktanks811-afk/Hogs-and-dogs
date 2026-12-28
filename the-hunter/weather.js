@@ -127,5 +127,5 @@ export function createWeather({ renderer, scene, woods, map, audio, calm = false
     if (W.storm > .75 && W.rain > .4 && (nextBolt -= dt) < 0) { nextBolt = R(6, 17); W.strike(cam) }
     const ac = audio(); if (ac && ac.state === 'running') { bed ||= patter(ac); bed[0].setTargetAtTime(W.rain * .075, ac.currentTime, .5); bed[1].setTargetAtTime(W.rain * .10, ac.currentTime, .5) }
   };
-  W.quiet = () => { if (bed) for (const g of bed) g.setTargetAtTime(0, audio().currentTime, .3) }; W.meshes = [rain, splash, motes, boltM]; W.maps = maps; return W;
+  W.quiet = () => { if (bed && audio()) for (const g of bed) g.setTargetAtTime(0, audio().currentTime, .3) }; W.meshes = [rain, splash, motes, boltM]; W.maps = maps; return W;
 }

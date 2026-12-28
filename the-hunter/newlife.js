@@ -26,7 +26,7 @@ export function createNewLife({ $, view, renderer, make, life, save, keepIt, cal
   const st = document.createElement('style'); st.textContent = LOOKS; document.head.append(st);
   const box = document.createElement('section'); box.id = 'life'; box.className = 'sheet'; box.hidden = true; box.setAttribute('aria-label', 'Your hunter'); box.innerHTML = '<div class="who"></div><div class="quick"></div><div class="side"><div class="tabs" role="group" aria-label="Steps"></div><div class="opts"></div><div class="foot"></div></div>'; $('game').append(box); const q = s => box.querySelector(s);
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e }, dollars = n => '$' + n.toLocaleString('en-US');
-  const N = { on: false, ondone: null, look: null }; let mode = 'new', tab = 0, draft = null, before = null;
+  const N = { on: false, ondone: null, look: null, leave: false }; let mode = 'new', tab = 0, draft = null, before = null;
 
   // ---------- the stage ----------
   let S = null, loop = 0;
@@ -104,7 +104,7 @@ export function createNewLife({ $, view, renderer, make, life, save, keepIt, cal
   }
   function who() { const w = q('.who'), p = P0(); w.replaceChildren(name.trim() || 'Your hunter'); if (mode === 'new' && tab > 2) w.append(el('small', tab === 4 && shopRifle ? `${p.name}, carrying a ${RIFLES.find(r => r.id === shopRifle).name}` : p.name)) }
   function foot() {
-    const f = q('.foot'), last = tab === (mode === 'new' ? STEPS.length - 1 : 2), b = el('button', tab ? 'Back' : 'Cancel'), n = el('button', mode === 'look' ? 'Save look' : last ? 'Start hunting' : 'Next', 'next'), had = f.contains(document.activeElement) ? document.activeElement.className : null; b.dataset.back = ''; b.onclick = () => mode === 'look' || !tab ? close('back') : go(tab - 1); b.hidden = mode === 'new' && !tab && !before; if (mode === 'look') b.textContent = 'Cancel'; n.dataset.start = ''; n.onclick = () => mode === 'look' ? finish() : last ? finish() : go(tab + 1); n.disabled = mode === 'new' && last && !arms().length;
+    const f = q('.foot'), last = tab === (mode === 'new' ? STEPS.length - 1 : 2), b = el('button', tab ? 'Back' : 'Cancel'), n = el('button', mode === 'look' ? 'Save look' : last ? 'Start hunting' : 'Next', 'next'), had = f.contains(document.activeElement) ? document.activeElement.className : null; b.dataset.back = ''; b.onclick = () => mode === 'look' || !tab ? close('back') : go(tab - 1); b.hidden = mode === 'new' && !tab && !before && !N.leave; if (mode === 'look') b.textContent = 'Cancel'; n.dataset.start = ''; n.onclick = () => mode === 'look' ? finish() : last ? finish() : go(tab + 1); n.disabled = mode === 'new' && last && !arms().length;
     f.replaceChildren(b, n); if (had !== null) (had ? n : b).focus({ preventScroll: true });
   }
   function fill(stay) {
