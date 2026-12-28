@@ -70,7 +70,7 @@ export function createPad({ $, view, calm }) {
     P.walk = round(axes[0], axes[1], 1.15); const l = Math.hypot(...P.walk); if (hit('l3')) P.run = !P.run; if (l < .5) P.run = false; const e = round(axes[2], axes[3], 1.9); eye[0] = e[0]; eye[1] = e[1]; if (l > .1 || e[0] || e[1]) h.used();
     if (hit('l2')) { aiming = true; h.aim(true) } else if (aiming && !down.l2) { aiming = false; h.aim(false) } if (hit('r2')) h.fire();
     const z = (down.r1 || down.up ? 1 : 0) - (down.l1 || down.down ? 1 : 0); if (z) h.zoom(Math.exp(z * dt * 1.7));
-    if (hit('r3') || hit('left')) h.reload?.(); if (hit('right')) h.calls?.(); if (hit('south')) h.use?.(); if (hit('west')) h.rifle(); else if (hit('east')) h.down(); else if (hit('north') || hit('select')) h.map(); else if (hit('start')) h.menu();
+    if (hit('r3') || hit('left')) h.reload?.(); if (hit('right')) h.calls?.(); if (hit('down') && !h.film() && h.pack && !aiming) h.pack(); if (hit('south')) h.use?.(); if (hit('west')) h.rifle(); else if (hit('east')) h.down(); else if (hit('north') || hit('select')) h.map(); else if (hit('start')) h.menu();
   }
   P.look = dt => { if (!P.on) return turn; const k = 1 - Math.exp(-dt * 26), n = P.hunt?.steady() ?? 1; turn[0] += (-eye[0] * 2.7 * n - turn[0]) * k; turn[1] += (-eye[1] * 1.8 * n - turn[1]) * k; if (!eye[0] && !eye[1] && Math.hypot(...turn) < .0005) turn[0] = turn[1] = 0; return turn };
 

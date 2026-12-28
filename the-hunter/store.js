@@ -6,7 +6,7 @@
 // Nothing is listed here by hand. Weapons come from RIFLES (name, what, type, fits, stats), attachments from GEAR, and names and prices from STORE in career.js.
 //   A new weapon needs those rows, guns/<id>.json and img/<id>.jpg. To stand in the cabinet too, add its id to LIST in src/pack-rack.mjs and run that.
 import * as THREE from 'three';
-import { STORE, item } from './career.js'; import { RIFLES, GEAR, FIT, takes } from './first-person.js'; import { LOADS, flight } from './ballistics.js'; import { openModel } from './woods-mesh.js'; import { Attachments, SLOTS, kitFiles } from './attachments.js'; import { rifleParts } from './hunter-motion.js';
+import { STORE, item } from './career.js'; import { RIFLES, GEAR, FIT, takes } from './first-person.js'; import { LOADS, flight } from './ballistics.js'; import { openModel } from './woods-mesh.js'; import { Attachments, SLOTS, kitFiles } from './attachments.js'; import { rifleParts } from './hunter-motion.js'; import { FIELD, studio } from './field-models.js';
 
 const TABS = { rifle: 'Rifles', shotgun: 'Shotguns', pistol: 'Pistols', bow: 'Bows', gear: 'Attachments', call: 'Calls', field: 'Field gear' }, HAND = { shotgun: 'shotgun', pistol: 'pistol', bow: 'bow' };
 const weapon = id => RIFLES.find(r => r.id === id), gearOf = id => { const g = GEAR.find(([s, v]) => v === id || v === true && s === id); return g && { slot: g[0], value: g[1] } };
@@ -82,7 +82,7 @@ export function createStore({ $, renderer, scene, woods, map, view, life, calm =
     const G = new THREE.Group(), body = new THREE.LatheGeometry([[0, 0], [.036, 0], [.040, .004], [.040, .135], [.037, .150], [.016, .172], [.014, .176], [.014, .188], [0, .188]].map(p => new THREE.Vector2(...p)), 48), cap = new THREE.CylinderGeometry(.0165, .0165, .026, 36), c = document.createElement('canvas'); c.width = 1024; c.height = 400; const x = c.getContext('2d'); x.fillStyle = '#e9ddbb'; x.fillRect(0, 0, 1024, 400); x.fillStyle = '#2f4a2c'; x.fillRect(0, 0, 1024, 60); x.fillRect(0, 350, 1024, 50); x.textAlign = 'center'; for (const u of [256, 768]) { x.fillStyle = '#2f4a2c'; x.font = '700 84px "Zilla Slab",Rockwell,serif'; x.fillText('SCENT', u, 170); x.fillText('FREE', u, 250); x.font = '600 36px "Zilla Slab",Rockwell,serif'; x.fillStyle = '#7a4a22'; x.fillText('Body & clothes wash', u, 316) }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const label = new THREE.Mesh(new THREE.CylinderGeometry(.0404, .0404, .092, 56, 1, true), std(0xffffff, .55, { map: t })); label.position.y = .070; const lid = new THREE.Mesh(cap, std(0x232a20, .5)); lid.position.y = .196; G.add(new THREE.Mesh(body, std(0x4d6a45, .25)), label, lid); return G;
   }
-  const MADE = { rubber: boots, nose: bottle };
+  const MADE = { rubber: boots, nose: bottle, ...Object.fromEntries(FIELD.map(id => [id, () => studio(id)])) };
   const measure = o => { turn.rotation.set(0, 0, 0); turn.position.set(0, 0, 0); turn.updateMatrixWorld(true); const b = new THREE.Box3(); o.traverse(m => { if (!m.isMesh || m === rig?.kit.strap?.mesh) return; for (let q = m; q && q !== turn; q = q.parent) if (!q.visible) return; b.expandByObject(m) }); const s = b.getSize(V(0, 0, 0)); return { mid: b.getCenter(V(0, 0, 0)), len: Math.max(s.z, s.x), tall: s.y } };
   async function show(id) {
     const me = ++token, g = gearOf(id), w = weapon(id); if (item(id)?.kind === 'call') {      // a deer call: its own model, laid out to be looked at
