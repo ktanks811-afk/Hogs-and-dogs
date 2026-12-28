@@ -17,13 +17,13 @@
 //
 // The playable square is 500 m a side, centred on 0,0 (62 acres). Woods carry on 110 m past it.
 
-const S = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) };
-const mix = (a, b, t) => a + (b - a) * t;
+export const S = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) };
+export const mix = (a, b, t) => a + (b - a) * t;
 export function hash(x, y, s = 0) { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); h = Math.imul(h ^ (h >>> 15), 2246822519); return ((h ^ (h >>> 14)) >>> 0) / 4294967296 }
 export function noise(x, y, s = 0) { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * u * (u * (u * 6 - 15) + 10); v = v * v * v * (v * (v * 6 - 15) + 10); return mix(mix(hash(i, j, s), hash(i + 1, j, s), u), mix(hash(i, j + 1, s), hash(i + 1, j + 1, s), u), v) * 2 - 1 }
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
 
-function smooth(pts, step = 3) {            // Catmull-Rom through the points, resampled about every `step` metres
+export function smooth(pts, step = 3) {            // Catmull-Rom through the points, resampled about every `step` metres
   const out = [];
   for (let i = 0; i < pts.length - 1; i++) {
     const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)], n = Math.max(2, Math.round(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / step));
@@ -31,7 +31,7 @@ function smooth(pts, step = 3) {            // Catmull-Rom through the points, r
   }
   out.push(pts[pts.length - 1]); return out;
 }
-class Lines {                                // distance to a set of polylines, through a coarse grid
+export class Lines {                                // distance to a set of polylines, through a coarse grid
   constructor(lines, reach) {
     this.reach = reach; this.g = new Map(); const c = this.c = 12;
     for (const l of lines) for (let i = 0; i < l.length - 1; i++) {
@@ -47,8 +47,10 @@ class Lines {                                // distance to a set of polylines, 
 }
 
 export const HALF = 250, EDGE = 360;
-export const creekX = z => 18 + 36 * Math.sin(z * .0135 + .7) + 11 * Math.sin(z * .041 + 2) + 3 * Math.sin(z * .11);
-const creekSlope = z => 36 * .0135 * Math.cos(z * .0135 + .7) + 11 * .041 * Math.cos(z * .041 + 2) + 3 * .11 * Math.cos(z * .11);
+// the line the water follows, x at each z. The other places (places.js) bring their own with setCourse before their map is made
+let course = { x: z => 18 + 36 * Math.sin(z * .0135 + .7) + 11 * Math.sin(z * .041 + 2) + 3 * Math.sin(z * .11), slope: z => 36 * .0135 * Math.cos(z * .0135 + .7) + 11 * .041 * Math.cos(z * .041 + 2) + 3 * .11 * Math.cos(z * .11) };
+export const setCourse = c => { course = c }, creekX = z => course.x(z);
+const creekSlope = z => course.slope(z);
 const FORD = -152, CROSS = 62;                // the logging road's ford, and the deer crossing
 
 // openings: centre, half sizes, a turn, and how square they are
@@ -64,8 +66,8 @@ function inside(o, x, z) {                    // signed metres to the edge, + in
 }
 
 export class WoodsMap {
-  constructor() {
-    this.half = HALF; this.edge = EDGE;
+  constructor(bare) {                      // bare: another place lays itself out (places.js)
+    this.half = HALF; this.edge = EDGE; if (bare) return;
     this.road = smooth([[205, 262], [196, 215], [204, 160], [186, 105], [181, 50], [168, 4], [163, -45], [161, -100], [140, -138], [96, -160], [creekX(FORD) + 14, FORD - 1], [creekX(FORD) - 14, FORD + 2], [-60, -166], [-104, -190], [-150, -202], [-190, -196], [-262, -214]]);
     const T = this.trails = [
       // bedding, down the spur, through the saddle, over the creek and up to the green field
@@ -222,4 +224,4 @@ export class WoodsMap {
   }
 }
 // trunk radius at chest height and total height, metres, for a tree of scale 1
-export const SIZE = { loblolly: [.22, 27], plantation: [.135, 18.5], whiteoak: [.27, 23], redoak: [.25, 24], hickory: [.19, 25], beech: [.24, 21], wateroak: [.25, 23], sweetgum: [.2, 26], sycamore: [.27, 26], snag: [.18, 13], sapling: [.03, 4.4], holly: [.06, 5], cedar: [.08, 5.5], youngpine: [.05, 4] };
+export const SIZE = { loblolly: [.22, 27], plantation: [.135, 18.5], whiteoak: [.27, 23], redoak: [.25, 24], hickory: [.19, 25], beech: [.24, 21], wateroak: [.25, 23], sweetgum: [.2, 26], sycamore: [.27, 26], snag: [.18, 13], sapling: [.03, 4.4], holly: [.06, 5], cedar: [.08, 5.5], youngpine: [.05, 4], cypress: [.27, 25], tupelo: [.2, 20], knee: [.10, .8] };

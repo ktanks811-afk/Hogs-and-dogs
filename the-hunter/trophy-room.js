@@ -10,7 +10,7 @@
 // Another kind of animal: room.kinds.unshift({ fits: kill => true or false, make: async (kill, whole) => Object3D or null }). The mount looks along +x with the wall at x = 0, in metres,
 //   its neck at y = 0. whole = true asks for the full body standing at y = 0. A kill no kind fits is still in the book, only not on the wall.
 import * as THREE from 'three';
-import { CABIN } from './woods-plan.js';
+import { CABIN } from './woods-plan.js'; import { penFor } from './wild-body.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, smooth = t => t * t * (3 - 2 * t);
 const HX = 3.8, HZ = 2.9, WALL = 2.72, RIDGE = 4.25, EYE = 1.62, LOG = .16, COATS = { piebald: 15, white: 25, albino: 35 }, COAT = { piebald: 'Piebald', white: 'All white', albino: 'Albino' };
@@ -41,7 +41,7 @@ function bake(geo, mats, { before, cut }) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(out.n, 3)); if (T) g.setAttribute('uv', new THREE.Float32BufferAttribute(out.t, 2)); if (C) g.setAttribute('color', new THREE.Float32BufferAttribute(out.c, 3)); g.setIndex(out.i); return g;
 }
 
-export function createTrophyRoom({ $, renderer, scene: outside = null, woods = null, map = null, pen, view, phone = false, calm = false, save, keepIt = () => { }, rifles = [], textures = woods?.textures, hidden = () => [], onopen, onclose }) {
+export function createTrophyRoom({ $, renderer, scene: outside = null, woods = null, map = null, pen: deerPen, view, phone = false, calm = false, save, keepIt = () => { }, rifles = [], textures = woods?.textures, hidden = () => [], onopen, onclose }) {
   const room = { on: false, near: false, busy: false, me: { x: .2, z: HZ - .75, yaw: .42, pitch: -.02 }, kinds: [], mounts: [], pad: null }, me = room.me;
   let stage = null, cam = null, bin = [], lamp = null, fire = null, flames = null, target = null, token = 0, clock = 0, plates = null, board = null, aimed = null, glide = null, stopped = false, book = false, mats = null;
   const own = o => { bin.push(o); return o };
@@ -57,19 +57,22 @@ export function createTrophyRoom({ $, renderer, scene: outside = null, woods = n
 
   // ---------- deer ----------
   const coats = new Map(), loader = new THREE.TextureLoader(), hide = url => { if (!coats.has(url)) coats.set(url, loader.loadAsync(url).then(t => { own(t); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t }).catch(() => null)); return coats.get(url) };
-  room.kinds.push({ fits: k => /^(buck|doe)-/.test(k.id || '') && k.name !== 'Fawn', make: async (k, whole) => {
-    if (!pen.models[k.id]) await pen.load([k.id]); const m = pen.models[k.id], s = pen.shape(k.id, {}), r = seeded(k), side = r() < .5 ? -1 : 1, look = whole ? -.13 : side * (.05 + r() * .08), up = -.02 + r() * .12;
+  room.kinds.push({ fits: k => /^(buck|doe|hog|coyote)\b/.test(k.id || '') && k.name !== 'Fawn' && k.name !== 'Young hog', make: async (k, whole) => {
+    const pen = penFor(deerPen, k.id); if (!pen.models[k.id]) await pen.load([k.id]); const m = pen.models[k.id], s = pen.shape(k.id, {}), r = seeded(k), side = r() < .5 ? -1 : 1, look = whole ? -.13 : side * (.05 + r() * .08), up = -.02 + r() * .12;
     const size = m.info.size * clamp(((k.weightLb || m.info.weightLb) / m.info.weightLb) ** (1 / 3), .85, 1.15), names = s.bones.map(b => b[0]);
     const turns = { neck1: [0, look, .10 + up], neck2: [0, look, .06 + up], neck3: [0, look, up * .5], head: [side * .04, look * 1.3, -.10 - up * 1.6], earL: [.1 * (r() - .5), .25 * r(), 0], earR: [.1 * (r() - .5), -.25 * r(), 0] };
     if (whole) Object.assign(turns, { neck1: [0, look * .9, .14], scapulaL: [0, 0, .07], fore_upperL: [0, 0, .05], hind_thighR: [0, 0, -.09], hind_shinR: [0, 0, .05], hind_cannonR: [0, 0, .04], tail1: [0, 0, .15] });
-    const M = posed(s, turns), G = new THREE.Group(), cut = whole ? undefined : .305; let before = null;
+    const M = posed(s, turns), G = new THREE.Group(), cut = whole ? undefined : .305; let before = null, tuck = null;
     if (!whole) {      // the legs are folded into the brisket, so the shoulder closes underneath like a real mount
       const J = s.near.Coat.attributes.skinIndex, W = s.near.Coat.attributes.skinWeight, P = s.near.Coat.attributes.position, leg = new Set(names.flatMap((n, i) => LEG.test(n) ? [i] : [])); let low = 9; for (let i = 0; i < P.count; i++) if (P.getX(i) > .37 && P.getX(i) < .41 && !leg.has(J.getX(i))) low = Math.min(low, P.getY(i)); low = clamp(low, .5, .7) - .035;
-      before = p => { if (p.x > .55) return; const y = low + .12 * Math.max(0, .36 - p.x) * 0 + 1.6 * p.z * p.z, e = .035; if (p.y < y + e) { const t = (p.y - y - e) / e; p.y = y + e * Math.exp(Math.max(t, -9)) } };
+      const wild = !/^(buck|doe)/.test(k.id), on = g => { const J = g.attributes.skinIndex, W = g.attributes.skinWeight; return i => ['X', 'Y', 'Z', 'W'].some(c => W['get' + c](i) > .2 && leg.has(J['get' + c](i))) }, far = on(s.near.Coat);      // a hog carries its head low, so there only the legs fold, and the loose hair on them goes
+      if (wild) { low = 9; for (let i = 0; i < P.count; i++) if (P.getX(i) > cut && P.getX(i) < .42 && !far(i)) low = Math.min(low, P.getY(i)); low += .02 }
+      if (wild && s.near.Fur) { const hair = on(s.near.Fur); tuck = (p, i) => { if (hair(i) && p.y < low + .10) p.set(0, low + .2, 0) } }
+      before = (p, i) => { if (wild ? p.x > .44 && !far(i) : p.x > .55) return; const y = low + .12 * Math.max(0, .36 - p.x) * 0 + 1.6 * p.z * p.z, e = .035; if (p.y < y + e) { const t = (p.y - y - e) / e; p.y = y + e * Math.exp(Math.max(t, -9)) } };
     }
     for (const n in s.near) {
-      const a = m.near[n].material, eye = /eye/i.test(n), g = own(bake(s.near[n], M, { before: n === 'Coat' ? before : null, cut })); if (!g.index.count) continue; let tex = a.map; if (n === 'Coat' && k.coat && k.coat !== 'natural') tex = await hide(`./deer/coat/${k.id}-${k.coat}.jpg`) || tex; if (eye && k.coat === 'albino') tex = await hide('./deer/eye-albino.png') || tex;
-      const q = own(new THREE.MeshStandardMaterial({ name: n, map: tex, roughness: eye ? .06 : n === 'Antler' ? .55 : n === 'Coat' ? .82 : a.roughness, vertexColors: n === 'Mouth', side: a.side, envMapIntensity: eye ? 1.6 : 1 })); if (n === 'Coat') fur(q); shade(q, 'deer' + n); const o = new THREE.Mesh(g, q); o.castShadow = n === 'Coat' || n === 'Antler'; o.receiveShadow = !eye; G.add(o);
+      const a = m.near[n].material, eye = /eye/i.test(n), g = own(bake(s.near[n], M, { before: n === 'Coat' ? before : n === 'Fur' ? tuck : null, cut })); if (!g.index.count) continue; let tex = a.map; if (n === 'Coat' && k.coat && k.coat !== 'natural') tex = await hide(`./deer/coat/${k.id}-${k.coat}.jpg`) || tex; if (eye && k.coat === 'albino') tex = await hide('./deer/eye-albino.png') || tex;
+      if (n === 'Fur') tex = pen.hair; const q = own(new THREE.MeshStandardMaterial({ name: n, map: tex, ...(n === 'Fur' ? { alphaTest: .42 } : {}), roughness: eye ? .06 : n === 'Antler' ? .55 : n === 'Coat' ? .82 : a.roughness, vertexColors: n === 'Mouth' || n === 'Fur', side: n === 'Fur' ? THREE.DoubleSide : a.side, envMapIntensity: eye ? 1.6 : 1 })); if (n === 'Coat') fur(q); shade(q, 'deer' + n); const o = new THREE.Mesh(g, q); o.castShadow = n === 'Coat' || n === 'Antler'; o.receiveShadow = !eye; G.add(o);
     }
     G.scale.setScalar(size); if (whole) { const c = new THREE.Group(); c.add(G); return c } const c = new THREE.Group(); G.position.set(-cut * size, -.80 * size, 0); c.add(G); return c;
   } });
@@ -165,7 +168,7 @@ export function createTrophyRoom({ $, renderer, scene: outside = null, woods = n
 
   // ---------- plaques, brass plates and the record board ----------
   const FONT = '"Zilla Slab",Rockwell,Georgia,serif', fit = (x, t, w, px, wt = 700) => { do x.font = `${wt} ${px}px ${FONT}`; while (x.measureText(t).width > w && (px -= 2) > 14) };
-  const called = k => k.coat && k.coat !== 'natural' ? `${k.coatName || COAT[k.coat]} ${(k.name || 'deer').toLowerCase()}` : k.name || 'Deer', line = k => k.points ? `${k.points} points, ${k.insideSpreadIn} in spread` : `${k.weightLb} lb`, when = k => k.at ? new Date(k.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+  const called = k => k.coat && k.coat !== 'natural' ? `${k.coatName || COAT[k.coat]} ${(k.name || 'deer').toLowerCase()}` : k.name || 'Deer', line = k => k.points ? `${k.points} points, ${k.insideSpreadIn} in spread` : k.tuskIn ? `${k.tuskIn} in tusks, ${k.weightLb} lb` : `${k.weightLb} lb`, when = k => k.at ? new Date(k.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
   function nameplates() {      // twelve plates share one picture
     const t = picture(1024, 768, () => { }), m = shade(own(new THREE.MeshStandardMaterial({ map: t, roughness: .36, metalness: .55, envMapIntensity: 1.3 })), 'plate'); m.map = t;
     return { m, write(i, k) { t.repaint(x => { const a = i % 3 * 341, b = (i / 3 | 0) * 192; x.save(); x.beginPath(); x.rect(a, b, 341, 192); x.clip(); const g = x.createLinearGradient(a, b, a + 341, b + 192); g.addColorStop(0, '#d9b566'); g.addColorStop(.5, '#b98f43'); g.addColorStop(1, '#cfa857'); x.fillStyle = g; x.fillRect(a, b, 341, 192); for (let q = 0; q < 90; q++) { x.fillStyle = `rgba(${q & 1 ? '255,240,200' : '70,40,10'},.10)`; x.fillRect(a, b + Math.random() * 192, 341, 1) } x.strokeStyle = '#4a2f12'; x.lineWidth = 4; x.strokeRect(a + 12, b + 12, 317, 168); x.fillStyle = '#2a1808'; x.textAlign = 'center'; x.textBaseline = 'middle'; const c = a + 170; if (!k) { fit(x, 'Open spot', 290, 50); x.fillText('Open spot', c, b + 80); fit(x, 'for your next deer', 290, 30, 600); x.fillText('for your next deer', c, b + 126) } else { fit(x, called(k), 296, 44); x.fillText(called(k), c, b + 54); fit(x, line(k), 296, 30, 600); x.fillText(line(k), c, b + 100); fit(x, `Rated ${k.rating}  ${k.tier || ''}`, 296, 34); x.fillText(`Rated ${k.rating}  ${k.tier || ''}`, c, b + 142) } x.restore() }) },

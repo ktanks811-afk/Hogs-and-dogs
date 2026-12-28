@@ -24,7 +24,7 @@ export function createSenses({ map, woods, herd, deer, life, save, keepIt }) {
   function* nap(a) { const p = cover(a.den ||= { x: a.home.x, z: a.home.z }); a.say('Slipping off to bed'); yield* a.go(herd.spot(p[0], p[1], 14), { speed: 1.1, near: 2, max: 150 }); a.say('Bedded, watching his back trail'); yield* a.act('bed', a.rnd(70, 150)); yield* a.calm() }
   function habits() {
     const T = woods.time, noon = T === 'midday', hunted = woods.uniforms.uRain?.value > .3; for (const a of herd.deer) {
-      if (a.leader || !a.home || a.fawn || a.fleeing > 0 || a.duel || a.struck || a.tending || a.coming) continue; const h = a.den ||= { x: a.home.x, z: a.home.z, r: a.home.r };
+      if (a.wild || a.leader || !a.home || a.fawn || a.fleeing > 0 || a.duel || a.struck || a.tending || a.coming) continue; const h = a.den ||= { x: a.home.x, z: a.home.z, r: a.home.r };
       if (!a.buck || a.doing === 'Leading the bachelor group') { if (herd.season?.id === 'rut' && a.buck) continue; const away = noon || hunted || N.press(h.x, h.z) > 1.1, to = away ? cover(h) : [h.x, h.z]; if (Math.hypot(a.home.x - to[0], a.home.z - to[1]) > 5) { a.home = { x: to[0], z: to[1], r: away ? 16 : h.r }; if (Math.hypot(a.x - to[0], a.z - to[1]) > 30 && Math.random() < .5) a.life = null } }
       else if (noon && herd.season?.id === 'prerut' && !a.m.isDown && Math.random() < .10) a.live(nap(a));
     }

@@ -28,4 +28,9 @@ const wake = () => { const c = window.hunt?.sound?.ctx; if (c && c.state !== 'ru
 document.addEventListener('visibilitychange', () => { if (document.hidden) { window.hunt?.sound?.ctx?.suspend().catch(() => { }); return } wake(); if (reg && !moving && window.hunt && $('gotext').textContent === 'Start hunting' && !window.hunt.newlife?.on) newer().catch(() => { }) });
 addEventListener('pointerdown', wake, true); addEventListener('gesturestart', e => e.preventDefault());
 
+// ---------- another place to hunt: its files come over the first time it is picked, so that needs a signal ----------
+const BEEN = 'the-hunter-places', been = () => { try { return JSON.parse(localStorage.getItem(BEEN)) || [] } catch { return [] } }, spots = () => [...$('places')?.children || []], ready = () => $('gotext').textContent === 'Start hunting';
+new MutationObserver((_, o) => { if (!ready()) return; o.disconnect(); const here = spots().find(b => b.getAttribute('aria-pressed') === 'true')?.textContent, L = been(); if (here && !L.includes(here)) try { localStorage.setItem(BEEN, JSON.stringify([...L, here])) } catch { } }).observe($('gotext'), { childList: true, characterData: true, subtree: true });
+$('places')?.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || navigator.onLine || b.getAttribute('aria-pressed') === 'true' || been().includes(b.textContent)) return; e.stopImmediatePropagation(); e.preventDefault(); $('placeis').textContent = `${b.textContent}: you need a signal the first time you hunt here.` }, true);
+
 if (!await files()) { navigator.storage?.persist?.().catch(() => { }); import('./game.js').catch(e => { console.error(e); $('gotext').textContent = 'Could not load. Tap to try again.'; $('go').disabled = false; $('go').onclick = () => location.reload() }) }

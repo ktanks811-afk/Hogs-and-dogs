@@ -1,19 +1,18 @@
 // What a whitetail sounds like. Plays recorded calls and hoof sounds in time with deer-behavior.js and deer-motion.js.
-//   const sound = new DeerSound('sounds.json');           // list of clips
+//   const sound = new DeerSound('sounds.json');           // list of clips; more lists can follow. A list may carry its clips inside itself as base64 under `packed`: an artifact holds 512 files at most
 //   button.onclick = () => sound.unlock();                 // phones only allow sound after a tap
 //   const voice = sound.voice(motion, brain, { size, sex, years });   // one per deer
 //   each frame, after brain.update(dt):  voice.update(dt);  sound.listen(camera);
 // A call can also be asked for by hand: voice.say('snort').
-const LOUD = { snort: 1, wheeze: 1.2, grunt: 1.7, tending: 1.8, contact: 1.5, bleat: 1.9, bawl: 1, sniff: 1.2, step: .55, stomp: 1.5, paw: .8, rub: 1.1, crop: .8, clash: 1.4 };   // against each other, from field descriptions
-const FAR = { snort: 7, bawl: 7, wheeze: 4, stomp: 3, clash: 6 };   // metres at which a call starts to fade; the rest use 2
+export const LOUD = { snort: 1, wheeze: 1.2, grunt: 1.7, tending: 1.8, contact: 1.5, bleat: 1.9, bawl: 1, sniff: 1.2, step: .55, stomp: 1.5, paw: .8, rub: 1.1, crop: .8, clash: 1.4, hoggrunt: .8, squeal: .7, woof: 1, howl: 1.1, yip: 1, bark: .7, quack: .7, woodduck: .6, wings: .6, splash: .6 };   // against each other, from field descriptions
+export const FAR = { snort: 7, bawl: 7, wheeze: 4, stomp: 3, clash: 6, hoggrunt: 3, squeal: 8, woof: 6, howl: 26, yip: 24, bark: 12, quack: 9, woodduck: 8, wings: 5, splash: 4 };   // metres at which a call starts to fade; the rest use 2
 export class DeerSound {
-  constructor(list) { this.list = list; this.clips = {}; this.last = {}; this.on = false; this.ctx = null; this.playing = 0; }
+  constructor(...lists) { this.lists = lists; this.clips = {}; this.last = {}; this.on = false; this.ctx = null; this.playing = 0; }
   async unlock() {
     this.on = true; if (this.ctx) { await this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return; if (navigator.audioSession) navigator.audioSession.type = 'playback';   // iPhone: play even with the ring switch on silent
     this.ctx = new C(); this.ctx.resume(); const lim = this.ctx.createDynamicsCompressor(); lim.threshold.value = -8; lim.ratio.value = 8; this.out = this.ctx.createGain(); this.out.connect(lim).connect(this.ctx.destination);
-    const base = new URL(this.list, document.baseURI), names = await (await fetch(base)).json();
-    await Promise.all(Object.entries(names.clips).map(async ([k, files]) => { this.clips[k] = (await Promise.all(files.map(async f => { try { const b = await (await fetch(new URL(f, base))).arrayBuffer(); return await new Promise((y, n) => this.ctx.decodeAudioData(b, y, n)); } catch (e) { console.error('sound', f, e); } }))).filter(Boolean); }));
+    await Promise.all(this.lists.map(async list => { const base = new URL(list, document.baseURI), names = await (await fetch(base)).json(); await Promise.all(Object.entries(names.clips).map(async ([k, files]) => { this.clips[k] = (await Promise.all(files.map(async f => { try { const p = names.packed?.[f], b = p ? Uint8Array.from(atob(p), c => c.charCodeAt(0)).buffer : await (await fetch(new URL(f, base))).arrayBuffer(); return await new Promise((y, n) => this.ctx.decodeAudioData(b, y, n)); } catch (e) { console.error('sound', f, e); } }))).filter(Boolean); })); }));
   }
   mute() { this.on = false; if (this.ctx) this.ctx.suspend(); }
   has(k) { return !!(this.clips[k] && this.clips[k].length); }

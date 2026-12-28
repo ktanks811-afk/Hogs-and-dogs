@@ -24,8 +24,13 @@ export const KINDS = {
   sapling: { bark: 'beech', clear: .22, n: 13, reach: .34, up: [.25, 1.0], card: .82, sub: 2, leaf: [[C.beech, .72], [C.twigA, .28]], prof: t => 1 - .55 * t, stubs: 0, tuft: 2, wob: .18, small: true },
   holly: { bark: 'beech', clear: .10, n: 26, reach: .27, up: [.1, .9], card: .85, sub: 2, leaf: [[C.wateroak, .3], [C.cedar, .7]], prof: t => 1.02 - .85 * t, stubs: 0, tuft: 3, wob: .05, small: true },
   cedar: { bark: 'hickory', clear: .05, n: 40, reach: .23, up: [.35, 1.2], card: .95, sub: 1, leaf: [[C.cedar, 1]], prof: t => 1.02 - .88 * t, stubs: 0, tuft: 3, wob: .04, small: true },
+  // the swamp's own (its plant sheet, tex/swamp, has cypress feathers in the hickory cell and Spanish moss in the beech cell; `hang` cards drop straight down)
+  cypress: { bark: 'hickory', clear: .50, n: 21, reach: .150, up: [-.05, .75], card: 1.6, sub: 5, leaf: [[C.hickory, .44], [C.twigA, .16], [C.twigB, .12], [C.beech, .28]], hang: C.beech, prof: t => t > .8 ? .8 : .72 + .28 * Math.sin(Math.PI * t), stubs: 5, tuft: 2, wob: .22, place: 'swamp', foot: 1.75, rise: 5.2, ribs: 7 },
+  tupelo: { bark: 'oak', clear: .46, n: 15, reach: .16, up: [.1, 1.0], card: 1.5, sub: 5, leaf: [[C.twigA, .38], [C.twigB, .30], [C.beech, .20], [C.sweetgum, .12]], hang: C.beech, prof: t => Math.sin(Math.PI * Math.min(1, t * .74 + .24)), stubs: 4, tuft: 2, wob: .45, fork: .82, place: 'swamp', foot: 1.5, rise: 4.2, ribs: 4 },
+  knee: { bark: 'hickory', clear: .99, n: 0, reach: .12, up: [0, 0], card: 0, sub: 0, leaf: [], prof: () => 1, stubs: 0, tuft: 0, wob: .05, small: true, post: true, place: 'swamp' },
   youngpine: { bark: 'pine', clear: .06, n: 26, reach: .29, up: [.35, 1.1], card: .92, sub: 1, leaf: [[C.pineA, .5], [C.pineB, .5]], prof: t => 1.02 - .72 * t, stubs: 0, tuft: 3, wob: .06, small: true },
 };
+export const kindsOf = map => map.kinds || Object.keys(KINDS).filter(k => !KINDS[k].place);      // the kinds a map plants
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const SPACE = new Set(['whiteoak', 'redoak', 'hickory', 'beech', 'wateroak', 'sweetgum', 'sycamore']), FRACTAL = new Set(['sapling']);
@@ -33,11 +38,11 @@ function skeleton(kind, seed) {
   const K = KINDS[kind], r = rng(seed), [R, H] = SIZE[kind], U = (a, b) => a + (b - a) * r(), limbs = [], cards = [];
   const wob = [U(0, 6), U(0, 6)], N = 13, top = K.broken ? .97 : 1;
   const axis = t => V(Math.sin(t * 4.2 + wob[0]) - Math.sin(wob[0]), 0, Math.sin(t * 3.4 + wob[1]) - Math.sin(wob[1])).multiplyScalar(K.wob * .42).setY(t * H * top);
-  const rad = t => { const y = t * H, taper = K.fork && t > K.fork ? 1 - .62 * K.fork - (t - K.fork) * 1.45 : 1 - .62 * t - (K.broken ? 0 : .32 * t ** 5); return R * Math.max(.05, taper * 1.05) + R * .55 * Math.exp(-y / (R * 1.6)) };
+  const rad = t => { if (K.post) return R * (1.5 - 1.15 * t ** 1.6) * (t > .97 ? .5 : 1); const y = t * H, taper = K.fork && t > K.fork ? 1 - .62 * K.fork - (t - K.fork) * 1.45 : 1 - .62 * t - (K.broken ? 0 : .32 * t ** 5); return R * Math.max(.05, taper * 1.05) + R * (K.foot || .55) * Math.exp(-y / (R * (K.rise || 1.6))) };
   const tp = []; for (let i = 0; i <= N; i++) { const t = i < 3 ? [0, .012, .035][i] : .035 + (i - 2) / (N - 2) * .965; tp.push({ p: axis(t), r: rad(t) }) } limbs.push({ pts: tp, lv: 0 });
   const centre = V(0, H * (K.clear + 1) / 2, 0), pick = () => { let q = r(); for (const [c, w] of K.leaf) if ((q -= w) < 0) return c; return K.leaf[0]?.[0] };
   const fine = K.bark === 'pine' ? .8 : K.small ? .66 : .64;       // near sprays are life size, so there are more of them
-  const card = (p, d, s) => { if (K.card) cards.push({ p, d: d.clone().normalize(), s: K.card * fine * s * U(.75, 1.25), c: pick(), roll: U(0, 6.283), k: r() }) };
+  const card = (p, d, s) => { if (!K.card) return; const q = { p, d: d.clone().normalize(), s: K.card * fine * s * U(.75, 1.25), c: pick(), roll: U(0, 6.283), k: r() }; if (K.hang && q.c === K.hang) { q.d = V(U(-.08, .08), -1, U(-.08, .08)).normalize(); q.s *= 1.15 } cards.push(q) };
   const grow = (p, d, L, r0, n, lift, wig) => { const pts = [{ p: p.clone(), r: r0 }], q = p.clone(), e = d.clone(); for (let i = 1; i <= n; i++) { e.y += lift / n; e.x += U(-wig, wig); e.z += U(-wig, wig); e.y += U(-wig, wig) * .6; e.normalize(); q.addScaledVector(e, L / n); pts.push({ p: q.clone(), r: Math.max(r0 * (1 - i / n * .82), .004) }) } return { pts, end: e } };
   let az = U(0, 6.28); const grown = SPACE.has(kind) ? colonize() : FRACTAL.has(kind) ? fractal() : false;
   for (let i = 0; i < (grown ? 0 : K.n); i++) {
@@ -93,12 +98,12 @@ function meshLimbs(sk, mode) {
     const full = mode === 'hero' || mode === 'near'; if (!full && l.lv > 1 || mode === 'near' && l.lv === 3 && FRACTAL.has(sk.kind)) continue;
     let pts = l.pts, sides = mode === 'hero' ? [18, 6, 3, 4][l.lv] : mode === 'near' ? [9, 4, 3, 3][l.lv] : l.lv === 0 ? 6 : 3; if (sk.K.small && l.lv === 0) sides = mode === 'hero' ? 8 : mode === 'near' ? 5 : 3;
     if (!full) pts = l.lv === 0 ? [0, 2, 5, 8, 11, 13].map(i => pts[i]) : [pts[0], pts[2], pts[5]]; else if (mode === 'near') { if (l.lv === 1) pts = [0, 1, 3, 5].map(i => pts[i]); else if (l.lv > 1) pts = [pts[0], pts[2]] } else if (l.lv === 0 && !sk.K.small) pts = finer(pts);
-    const flare = l.lv === 0 ? pts.findIndex(s => s.p.y > sk.H * .034) : 0;
+    const flare = l.lv === 0 ? pts.findIndex(s => s.p.y > sk.H * (sk.K.foot ? .11 : .034)) : 0;
     const base = P.length / 3, dir = pts[pts.length - 1].p.clone().sub(pts[0].p).normalize(), around = Math.max(1, Math.round(6.283 * pts[0].r * .8 / tu)); let v = 0; q.setFromUnitVectors(up, dir);
     pts.forEach((s, i) => {
       if (i) v += s.p.distanceTo(pts[i - 1].p) / tv; const rr = s.r * (mode === 'cast' ? .8 : 1);
       for (let k = 0; k <= sides; k++) {
-        const a = k / sides * 6.2832, lump = l.lv === 0 && i <= flare && full ? 1 + .17 * (1 - i / (flare + 1)) * (Math.sin(a * 4 + sk.R * 90) + .4 * Math.sin(a * 7 + sk.R * 40)) : 1; n.set(Math.cos(a), 0, Math.sin(a)).applyQuaternion(q);
+        const a = k / sides * 6.2832, lump = l.lv === 0 && i <= flare && full ? 1 + .17 * (1 - i / (flare + 1)) * (Math.sin(a * (sk.K.ribs || 4) + sk.R * 90) + .4 * Math.sin(a * 7 + sk.R * 40)) : 1; n.set(Math.cos(a), 0, Math.sin(a)).applyQuaternion(q);
         P.push(s.p.x + n.x * rr * lump, s.p.y + n.y * rr * lump - (l.lv === 0 && i === 0 ? .35 : 0), s.p.z + n.z * rr * lump); N.push(n.x, n.y, n.z); UV.push(k / sides * around, v); let c = l.lv === 0 ? (i === 0 ? .55 : s.p.y < sk.H * .02 ? .8 : 1) : .85; if (sk.K.pale) c *= 1 + .75 * Math.min(1, Math.max(0, s.p.y / sk.H * 2 - .5)); CO.push(c);
         if (i && k) { const b = base + i * (sides + 1) + k; I.push(b - 1, b, b - sides - 2, b, b - sides - 1, b - sides - 2) }
       }
@@ -123,7 +128,7 @@ export function geo(P, N, UV, CO, F, I) {
 }
 // trunk and limbs as tapered capsules [x, y, z, r, x, y, z, r, level], for hits. Same seed, same tree.
 export function capsules(kind, seed) { const out = []; for (const l of skeleton(kind, seed).limbs) { if (l.lv > 1) continue; const p = l.lv ? [l.pts[0], l.pts[2], l.pts[5]] : l.pts; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i]; out.push([a.p.x, a.p.y, a.p.z, a.r, b.p.x, b.p.y, b.p.z, b.r, l.lv]) } } return out }
-export const VARIANTS = { loblolly: 3, plantation: 2, whiteoak: 2, redoak: 2, sapling: 2, youngpine: 2, hickory: 2, beech: 2 };
+export const VARIANTS = { loblolly: 3, plantation: 2, whiteoak: 2, redoak: 2, sapling: 2, youngpine: 2, hickory: 2, beech: 2, cypress: 3, tupelo: 2 };
 export const seedOf = (kind, v) => 11 + v * 37 + kind.length * 5;
 export function buildTree(kind, seed) {
   const sk = skeleton(kind, seed), g = {}; let w = 0; for (const c of sk.cards) w = Math.max(w, Math.hypot(c.p.x, c.p.z) + c.s * .8); for (const l of sk.limbs) for (const p of l.pts) w = Math.max(w, Math.hypot(p.p.x, p.p.z));

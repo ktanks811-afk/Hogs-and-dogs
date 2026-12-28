@@ -65,7 +65,7 @@ export function createGrass({ map, U, patch, parent, quality }) {
     { const [a, b] = map.camp.at(4.1, 1.9); if (Math.hypot(x - a, z - b) < 2.6) return 0 }      // the store cabinet stands here
     if (kind === 0) return S(-.6, .8, e) * (.35 + .65 * S(-.75, -.25, noise(x * .3, z * .3, 71)));
     if (kind === 2) { const yard = map.campD(x, z); if (yard < 6) return .55 * S(-2, 3, yard) * S(-.1, .45, noise(x * .22, z * .22, 78)) * S(1.2, 2, rd); return Math.max(rd < .8 ? .42 * S(.75, .2, rd) : 0, .5 * S(1.7, 2.6, rd)) * S(-.45, .3, noise(x * .16, z * .16, 77)) }
-    const zone = map.zoneAt(x, z), n = noise(x * .11, z * .11, 79); let k = zone === 'bedding' ? S(-.55, .1, n) : zone === 'pines' ? .55 * S(-.15, .4, n) : .30 * S(.2, .6, n); if (e > -6) k = Math.max(k, .8 * S(-6, -2, e) * S(-.5, .2, n)); if (rd < 6) k = Math.max(k, .42 * S(6, 3.5, rd) * S(-.1, .5, n)); return k * S(.25, 1.1, td);
+    const own = map.grassAt?.(x, z); if (own !== undefined) return own; const zone = map.zoneAt(x, z), n = noise(x * .11, z * .11, 79); let k = zone === 'bedding' ? S(-.55, .1, n) : zone === 'pines' ? .55 * S(-.15, .4, n) : .30 * S(.2, .6, n); if (e > -6) k = Math.max(k, .8 * S(-6, -2, e) * S(-.5, .2, n)); if (rd < 6) k = Math.max(k, .42 * S(6, 3.5, rd) * S(-.1, .5, n)); return k * S(.25, 1.1, td);
   }
   const cell = (r, i, j) => {
     const key = (i + 4096) * 8192 + j + 4096, have = r.cells.get(key); if (have !== undefined) return have; const s = r.size, x = i * s, z = j * s, kind = kindAt(x + s / 2, z + s / 2), C = [[x, z], [x + s, z], [x, z + s], [x + s, z + s]], th = C.map(c => thickness(c[0], c[1], kind)); let c = null;

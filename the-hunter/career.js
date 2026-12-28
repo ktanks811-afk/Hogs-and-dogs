@@ -20,6 +20,7 @@ export const STORE = [      // [id, kind, name, price, what it does]
   ['rubber', 'field', 'Rubber boots', 110, 'Quiet, and hold less scent: deer notice you 12% later'], ['nose', 'field', 'Scent-free wash', 35, 'Deer notice you 8% later'],
   ['cam', 'field', 'Trail cameras', 90, 'Two of them. They photograph deer that walk past, day and night'], ['climber', 'field', 'Climbing stand', 180, 'Carry it to any straight tree and go up 18 feet'], ['blind', 'field', 'Ground blind', 220, 'Pops up anywhere flat. Hides you and holds in half your scent'], ['doescent', 'field', 'Doe scent', 25, 'Bucks downwind come to check it. Best in the rut'],
   ['grunt', 'call', 'Grunt tube', 40, 'A buck, a doe or a fawn, depending on where you set the slide'], ['can', 'call', 'Bleat can', 30, 'Tip it over and a doe bleats. Best in the rut'], ['wheeze', 'call', 'Snort-wheeze', 45, 'A buck\u2019s last warning. Only big bucks answer it, the rest leave'], ['antlers', 'call', 'Rattling antlers', 90, 'Sounds like two bucks fighting, and carries the farthest']];
+const SHARE = { hog: .7, coyote: .55, duck: .16 };      // what each animal pays next to a deer of the same rating
 export const GIFT = ['grunt'];      // every hunter has this, also the ones made before there were calls
 export const PAST = [       // how the hunter grew up decides what they start with
   { id: 'woods', name: 'Raised in these woods', what: 'Your grandfather left you his .30-30 and a leather sling.', money: 350, owned: ['lever3030', 'sling'] },
@@ -37,7 +38,7 @@ export function createCareer(save, keepIt) {
    
     buy(id) { if (!L.canBuy(id)) return false; c().money -= ITEM[id].price; c().owned.push(id); told(); return true },
     earn(n) { if (!c()) return 0; n = Math.max(0, Math.round(n)); c().money += n; c().earned = (c().earned || 0) + n; told(); return n },
-    reward: f => L.earn(Math.round((40 + f.rating * 3 + (f.tier === 'Record' ? 400 : f.tier === 'Trophy' ? 120 : 0)) * (L.bonus?.() || 1) / 5) * 5),
+    reward: f => L.earn(Math.round((SHARE[f.animal] || 1) * (40 + f.rating * 3 + (f.tier === 'Record' ? 400 : f.tier === 'Trophy' ? 120 : 0)) * (L.bonus?.() || 1) / 5) * 5),
     fits(rifle, fit) { const f = { ...fit }; if (/^optic/.test(f.optic) && !L.owns(f.optic)) f.optic = 'scope'; if (f.muzzle !== 'bare' && !L.owns(f.muzzle)) f.muzzle = 'bare'; for (const k of ['tip', 'rail']) if (/^p-/.test(f[k] || '') && !L.owns(f[k])) f[k] = k === 'tip' ? 'open' : 'none'; for (const k of ['bipod', 'sling', 'cuff', 'p-dot', 'p-mag']) if (!L.owns(k)) f[k] = false; return f },
     begin({ name, past, money, owned, whole }) { const p = !whole && c()?.provisional ? c() : null, first = p && (PAST.find(q => q.id === p.past) || PAST[0]), bought = p ? p.owned.filter(i => !first.owned.includes(i) && !GIFT.includes(i)) : [], extra = p?.earned || 0;      // whatever a stand-in earned and bought goes to the hunter who takes over (whole: it is already counted in money and owned)
       save.career = { name, past, money: Math.max(0, money + extra - bought.reduce((s, i) => s + L.price(i), 0)), owned: [...new Set([...owned, ...bought, ...GIFT])], calls: 1, since: Date.now(), earned: extra }; told() }, change(o) { Object.assign(c(), o); told() },

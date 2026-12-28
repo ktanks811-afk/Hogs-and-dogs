@@ -8,9 +8,9 @@
 // Another animal: tag it with facts that have `animal: 'turkey'`, say; the deer missions leave it alone.
 import { item } from './career.js';
 
-const buck = e => e.kind === 'tag' && e.buck, doe = e => e.kind === 'tag' && e.doe, any = e => buck(e) || doe(e), near = (e, x, z, r) => Math.hypot(e.c.x - x, e.c.z - z) < r;
+const buck = e => e.kind === 'tag' && e.buck, doe = e => e.kind === 'tag' && e.doe, any = e => buck(e) || doe(e), wild = (e, k) => e.kind === 'tag' && e.f.animal === k, near = (e, x, z, r) => Math.hypot(e.c.x - x, e.c.z - z) < r;
 export const STORY = [
-  { id: 's-field', name: 'Where the deer feed', what: 'Go to the green field. The trail map shows the way', pay: 40, xp: 50, test: e => e.kind === 'visit' && e.id === 'field' },
+  { id: 's-field', name: 'Where the deer feed', what: 'Go to the green field in the Alabama woods. The trail map shows the way', pay: 40, xp: 50, test: e => e.kind === 'visit' && e.id === 'field' },
   { id: 's-rail', name: 'Check your aim', what: 'Shoot 4 things off the rail at camp', n: 4, pay: 50, xp: 60, test: e => e.kind === 'rail' },
   { id: 's-look', name: 'Look before you shoot', what: 'Find 3 different deer in your sights', n: 3, pay: 50, xp: 70, once: true, test: e => e.kind === 'look' && e.held > .8 },
   { id: 's-doe', name: 'Meat for the winter', what: 'Tag a doe', pay: 100, xp: 110, test: doe },
@@ -40,6 +40,10 @@ export const JOBS = [         // level: when it can turn up. own: weapons or gea
   { id: 'close', name: 'Close enough to touch', what: 'Tag a deer shot from 20 yards or less', level: 3, pay: 280, xp: 220, test: e => any(e) && e.c.yards <= 20 },
   { id: 'called', name: 'He came looking', what: 'Tag a buck that came to your call', level: 3, pay: 340, xp: 280, test: e => buck(e) && e.c.came },
   { id: 'bow8', name: 'Eight with a bow', what: 'Tag a buck with 8 points or more, using a bow', own: ['recurve', 'compound'], level: 3, pay: 550, xp: 420, test: e => buck(e) && e.f.points >= 8 && e.c.type === 'bow' },
+  { id: 'hogs', name: 'Hog trouble', what: 'Tag 3 wild hogs in the swamp or on the farm', n: 3, level: 1, pay: 260, xp: 210, test: e => wild(e, 'hog') },
+  { id: 'ducks', name: 'Duck supper', what: 'Bring in 4 ducks. A shotgun works best', n: 4, own: ['pump12', 'double12'], level: 1, pay: 160, xp: 150, test: e => wild(e, 'duck') },
+  { id: 'coyote', name: 'Song dog', what: 'Tag a coyote in the swamp or on the farm', level: 2, pay: 240, xp: 200, test: e => wild(e, 'coyote') },
+  { id: 'tusks', name: 'Long teeth', what: 'Tag a boar with tusks of 3 inches or more', level: 3, pay: 420, xp: 320, test: e => wild(e, 'hog') && e.f.tuskIn >= 3 },
   { id: 'far', name: 'Across the field', what: 'Tag a deer shot from 120 yards or more', level: 3, pay: 320, xp: 260, test: e => any(e) && e.c.yards >= 120 },
   { id: 'iron', name: 'No glass', what: 'Tag a buck with the .30-30 and its iron sights', own: ['lever3030'], level: 3, pay: 340, xp: 280, test: e => buck(e) && e.c.gun === 'lever3030' && e.c.optic === 'irons' },
   { id: 'pistol', name: 'Sidearm only', what: 'Tag a deer with a pistol', own: ['pistol45', 'pistol10'], level: 4, pay: 420, xp: 330, test: e => any(e) && e.c.type === 'pistol' },
@@ -60,7 +64,7 @@ export const AREAS = { house: 2, bow: 2, crossing: 2, ford: 2, ladder: 3, bottom
 const PERKS = { 4: 'Record deer seen that morning are marked on your map', 6: 'Quiet steps: deer notice you 5% later', 8: 'A record tip', 9: 'Tagged deer pay 10% more', 10: 'A record tip', 11: 'Quieter steps: deer notice you 10% later', 12: 'A record tip', 13: 'Tagged deer pay 20% more', 14: 'A record tip', 15: '3 record tips' }, TIPS = { 8: 1, 10: 1, 12: 1, 14: 1, 15: 3 }, TOP = NAMES.length, BOARD = 4;
 export const xpFor = level => { let n = 0; for (let k = 1; k < level; k++) n += 20 + 80 * k + 8 * k * k; return n };      // 108, 320, 652, 1,120 ... 16,800 for the last
 export const levelOf = xp => { let l = 1; while (l < TOP && xp >= xpFor(l + 1)) l++; return l };
-export const tagXP = f => f.name === 'Fawn' ? 5 : Math.round(20 + (+f.rating || 0) + (f.tier === 'Record' ? 200 : f.tier === 'Trophy' ? 50 : 0));
+export const tagXP = f => f.name === 'Fawn' ? 5 : Math.round((20 + (+f.rating || 0) + (f.tier === 'Record' ? 200 : f.tier === 'Trophy' ? 50 : 0)) * ({ hog: .7, coyote: .7, duck: .2 }[f.animal] || 1));
 const ALL = Object.fromEntries([...STORY, ...JOBS].map(j => [j.id, j])), SEASON = { fall: 'fall', prerut: 'before the rut', rut: 'the rut' }, money = n => '$' + n.toLocaleString('en-US'), num = n => Math.floor(n).toLocaleString('en-US');
 
 const LOOKS = `
@@ -122,7 +126,7 @@ export function createMissions({ $, save, keepIt, life, old = false, random = Ma
     deer.called = (what, answer) => called(what, (a, act) => { answer?.(a, act); if (act === 'come') { a.cameTo = what.id; M.emit('came', { a, by: /^(spar|fight)$/.test(what.id) ? 'antlers' : what.id }) } });
     chip();
   };
-  M.tagged = (f, a) => { const c = a?.tale || { hits: 1, yards: a?.shot, x: 0, z: 0 }, n = f.animal && f.animal !== 'deer' ? 'other' : 'deer', x = tagXP(f); gain(x); if (P().sure && f.tier === 'Record') P().sure = null; M.emit('tag', { f, c, a, where: a?.struck?.where, buck: n === 'deer' && f.sex === 'buck', doe: n === 'deer' && f.sex === 'doe' && f.name !== 'Fawn' }); keepIt(); return x };
+  M.tagged = (f, a) => { const c = a?.tale || { hits: 1, yards: a?.shot, x: 0, z: 0 }, n = f.animal && f.animal !== 'deer' ? 'other' : 'deer', x = tagXP(f); gain(x); if (P().sure && f.tier === 'Record' && n === 'deer') P().sure = null; M.emit('tag', { f, c, a, where: a?.struck?.where, buck: n === 'deer' && f.sex === 'buck', doe: n === 'deer' && f.sex === 'doe' && f.name !== 'Fawn' }); keepIt(); return x };
   M.saw = a => { if (a !== sight) { sight = a; held = 0 } };
   const calmAt = a => !(a.fleeing > 0) && !((a.wary || 0) > .42) && !a.struck, record = a => !a.fawn && a.facts?.tier === 'Record', told = () => M.level >= 4 || !!P().sure;
   M.update = (dt, playing) => {
@@ -131,14 +135,14 @@ export function createMissions({ $, save, keepIt, life, old = false, random = Ma
     if (!playing || !H) return; const me = H.me; if (sight) { const was = held; held += dt; for (const t of [.8, 3]) if (was <= t && held > t) M.emit('look', { a: sight, yards: yards(sight.dist), held, calm: calmAt(sight) }) } if (!me.stand && me.v > .3) walked += me.v * dt;
     if ((tick -= dt) > 0) return; tick = .5; if (walked > 3) { M.emit('walk', { m: walked }); walked = 0 }
     for (const s of spots) if (!P().seen[s.id] && (me.stand ? me.stand.id === s.id : Math.hypot(s.x - me.x, s.z - me.z) < (s.kind === 'stand' ? 7 : 20))) { const shut = !M.open(s.id); P().seen[s.id] = 1; keepIt(); if (shut) toasts.push([s.name, 'Open on your map from now on', 3.5]); M.emit('visit', { id: s.id, seen: Object.keys(P().seen).length }) }
-    if (told()) for (const a of H.deer.herd.deer) if (record(a) && !known.has(a)) { known.add(a); rumor(a); toasts.push([a.buck ? 'A record buck is out here' : 'A record doe is out here', 'Look for the ring on your trail map', 5]) }
+    if (told()) for (const a of H.deer.herd.deer) if (record(a) && !known.has(a)) { known.add(a); rumor(a); toasts.push([`A record ${a.noun ? a.noun.toLowerCase() : a.buck ? 'buck' : 'doe'} is out here`, 'Look for the ring on your trail map', 5]) }
   };
   const rumor = a => a.rumor ||= { x: a.x + (random() - .5) * 60, z: a.z + (random() - .5) * 60 };      // where it was seen that morning, not where it is now
   // ---------- the trail map: places not open yet, and where a record deer was seen ----------
   M.needs = id => AREAS[id] || 1; M.open = id => P().all || !AREAS[id] || !!P().seen[id] || M.level >= AREAS[id]; M.why = s => `${s.name}: walk there once, or reach level ${M.needs(s.id)}`;
   M.chart = canvas => {
     if (!H) return; const k = canvas.width / 500, c = canvas.getContext('2d'), at = v => (v + 250) * k; [...$('list').children].forEach((b, i) => { const s = spots[i]; if (!s) return; const shut = !M.open(s.id); b.toggleAttribute('data-shut', shut); b.querySelector('small')?.remove(); if (shut) b.append(el('small', `Level ${M.needs(s.id)}`)) });
-    if (told()) for (const a of H.deer.herd.deer) if (record(a)) { const r = rumor(a), x = at(r.x), y = at(r.z); c.save(); c.beginPath(); c.arc(x, y, 58 * k, 0, 7); c.fillStyle = 'rgba(255,122,26,.16)'; c.fill(); c.setLineDash([16, 12]); c.lineWidth = 6; c.strokeStyle = '#b83f00'; c.stroke(); c.setLineDash([]); c.font = '700 28px "Zilla Slab",serif'; c.textAlign = 'center'; c.lineWidth = 7; c.strokeStyle = '#f3dfae'; c.fillStyle = '#7a2a00'; const t = `Record ${a.buck ? 'buck' : 'doe'} seen here`, w = c.measureText(t).width / 2 + 10, tx = Math.min(canvas.width - w, Math.max(w, x)), ty = Math.min(canvas.height - 24, Math.max(30, y + 58 * k * .55)); c.strokeText(t, tx, ty); c.fillText(t, tx, ty); c.restore() }
+    if (told()) for (const a of H.deer.herd.deer) if (record(a)) { const r = rumor(a), x = at(r.x), y = at(r.z); c.save(); c.beginPath(); c.arc(x, y, 58 * k, 0, 7); c.fillStyle = 'rgba(255,122,26,.16)'; c.fill(); c.setLineDash([16, 12]); c.lineWidth = 6; c.strokeStyle = '#b83f00'; c.stroke(); c.setLineDash([]); c.font = '700 28px "Zilla Slab",serif'; c.textAlign = 'center'; c.lineWidth = 7; c.strokeStyle = '#f3dfae'; c.fillStyle = '#7a2a00'; const t = `Record ${a.noun ? a.noun.toLowerCase() : a.buck ? 'buck' : 'doe'} seen here`, w = c.measureText(t).width / 2 + 10, tx = Math.min(canvas.width - w, Math.max(w, x)), ty = Math.min(canvas.height - 24, Math.max(30, y + 58 * k * .55)); c.strokeText(t, tx, ty); c.fillText(t, tx, ty); c.restore() }
   };
 
   // ---------- on the screen ----------

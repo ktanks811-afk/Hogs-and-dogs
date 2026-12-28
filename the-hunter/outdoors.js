@@ -116,7 +116,7 @@ export function createOutdoors({ $, view, renderer, scene, cam, woods, map, deer
 
   // ---------- every frame ----------
   O.person = p => { const wet = woods.uniforms.uWet.value, g = life.gust || 0; if (me.stand?.low) { const strange = (F.day || 0) - (F.blind?.day || 0) < 1 ? 1.7 : 1; return { ...p, speed: 0, high: false, soft: p.soft * .22 * strange } } return { ...p, high: !!me.stand && me.stand.floor > 2, soft: p.soft * (1 - .16 * wet) * (1 - .14 * Math.min(1, g)) } };
-  senses.onscent = (a, d) => { say(`A ${a.buck ? 'buck' : 'doe'} smelled you, ${yards(d)} yards ${wayOf(a.x - me.x, a.z - me.z)}`, 4); tell('smelled', a) };
+  senses.onscent = (a, d) => { say(`A ${a.noun ? a.noun.toLowerCase() : a.buck ? 'buck' : 'doe'} smelled you, ${yards(d)} yards ${wayOf(a.x - me.x, a.z - me.z)}`, 4); tell('smelled', a) };
   let slow = 0, lastWay = '', base = null; const clean = () => (career.on && career.owned.includes('nose') ? .62 : 1) * (career.on && career.owned.includes('rubber') ? .85 : 1);
   O.update = (dt, clock) => {
     if (dt <= 0) return; t += dt; rise(dt); const w = gun.wind(); base ??= woods.windAt; base += Math.sin(t * .011 + base * 3) * .0028 * dt; life.home = base;      // the wind holds a direction for the hunt and only wanders slowly

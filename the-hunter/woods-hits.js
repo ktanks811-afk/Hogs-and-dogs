@@ -4,7 +4,7 @@
 //   what: 'bark' | 'dirt' | 'rock' | 'water'     (woods-shot.js adds buildings and logs, which are tested against their real triangles)
 // Trees are hit by tapered capsules that follow each trunk and limb of the very tree that is drawn.
 // With hits.skin = woods.skin and cast(o, d, max, true) a bullet is then tested against the triangles of the bark on the screen right now, so what stops it, and where the hole sits, is exactly what the player sees.
-import { capsules, seedOf, VARIANTS, KINDS } from './woods-trees.js';
+import { capsules, seedOf, VARIANTS, KINDS, kindsOf } from './woods-trees.js';
 import { hash } from './woods-map.js';
 
 // ray against a capsule whose radius changes from ra to rb. Returns distance or Infinity.
@@ -16,7 +16,7 @@ export function rayCapsule(o, d, c, i, best) {
 const fat = new Float64Array(9);
 export class Hits {
   constructor(map) {
-    this.map = map; this.shape = {}; for (const k in KINDS) this.shape[k] = Array.from({ length: VARIANTS[k] || 1 }, (_, v) => capsules(k, seedOf(k, v)));
+    this.map = map; this.shape = {}; for (const k of kindsOf(map)) this.shape[k] = Array.from({ length: VARIANTS[k] || 1 }, (_, v) => capsules(k, seedOf(k, v)));
     this.rock = new Map(); for (const q of map.rocks) { const k = this._key(q.x, q.z); (this.rock.get(k) || this.rock.set(k, []).get(k)).push(q) }
   }
   _key(x, z) { return Math.floor(x / 10) * 4096 + Math.floor(z / 10) }

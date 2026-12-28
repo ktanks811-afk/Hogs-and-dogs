@@ -35,7 +35,7 @@ export function createSign({ woods, map, herd, ground, random = Math.random }) {
   const heavy = a => a.facts?.weightLb || 110, inches = a => clamp(1.55 + heavy(a) / 148, 1.5, 3.4), big = a => a.buck && heavy(a) > 175;
   // how well the ground takes a print: bare clay on the road, trails and creek banks, soft dirt in the plots, only bruised leaves in the woods
   const soft = (x, z) => map.roadD(x, z) < 2 || map.trailD(x, z) < .8 || map.creekD(x, z) < 8 ? 1 : map.edgeOf(x, z) > 0 ? .85 : .74;
-  const step = (a, x, z, yaw, when, run) => { let L = S.trails.get(a); if (!L) S.trails.set(a, L = []); if (map.waterAt(x, z) !== null) return; L.push({ x, z, yaw, t: when, run, deer: a }); if (L.length > KEEP) L.splice(0, 100) };
+  const step = (a, x, z, yaw, when, run) => { if (a.wild === 'coyote') return; let L = S.trails.get(a); if (!L) S.trails.set(a, L = []); if (map.waterAt(x, z) !== null) return; L.push({ x, z, yaw, t: when, run, deer: a }); if (L.length > KEEP) L.splice(0, 100) };
 
   // ---------- what happened before you came ----------
   S.fresh = () => {
@@ -79,7 +79,7 @@ export function createSign({ woods, map, herd, ground, random = Math.random }) {
   // the freshest print of the deer being followed that is near enough to see
   S.head = (x, z) => { let b = null; for (const s of S.trails.get(S.follow) || []) if (Math.hypot(s.x - x, s.z - z) < 7 && (!b || s.t > b.t)) b = s; return b && t - b.t };
   S.read = s => {
-    const a = s.deer, w = heavy(a), age = t - s.at.t, lines = [], who = a.fawn ? 'Fawn' : big(a) ? 'Big buck' : a.buck && w > 145 ? 'Buck' : w > 118 ? 'Grown doe or young buck' : 'Young deer', q = Math.round(inches(a) * 4) / 4, frac = { .25: '¼', .5: '½', .75: '¾' }, long = Math.floor(q) + (frac[q % 1] || '');
+    const a = s.deer, w = heavy(a), age = t - s.at.t, lines = [], who = a.noun ? (w > 230 ? 'Big hog' : w > 95 ? 'Grown hog' : 'Young hog') : a.fawn ? 'Fawn' : big(a) ? 'Big buck' : a.buck && w > 145 ? 'Buck' : w > 118 ? 'Grown doe or young buck' : 'Young deer', q = Math.round(inches(a) * 4) / 4, frac = { .25: '¼', .5: '½', .75: '¾' }, long = Math.floor(q) + (frac[q % 1] || '');
     if (s.kind === 'track') { lines.push(`${long}-inch track${big(a) ? ', toes spread wide' : ''}, about ${Math.round(w / 10) * 10} lb`, `${s.at.run ? 'Running' : 'Walking'} ${way(s.at.yaw)}, ${ago(age)}`, age < 900 ? 'Sharp edges. This one is close.' : age < 5000 ? 'Edges still crisp' : 'Edges crumbled, leaves blown in'); return { title: who, lines, deer: a, follow: true } }
     if (s.kind === 'bed') { lines.push(`${Math.round(38 + w / 14)} inches long, ${age < 1200 ? 'still warm' : age < 9000 ? 'leaves pressed flat' : 'leaves starting to lift'}`, `Left ${ago(age)}`); return { title: `Bed: ${who.toLowerCase()}`, lines, deer: a, follow: (S.trails.get(a)?.length || 0) > 0 } }
     if (s.kind === 'rub') { const inch = Math.max(1, Math.round(s.at.r * 2 / .0254)); lines.push(`${inch}-inch tree, rubbed ${big(a) ? 'waist' : 'knee'} high`, age < 40000 ? `Bark still wet. Made ${ago(age)}` : `Dried out. Made ${ago(age)}`); return { title: `Rub: ${big(a) ? 'big buck' : 'young buck'}`, lines, deer: a, follow: age < 12000 } }
