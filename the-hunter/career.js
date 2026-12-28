@@ -15,6 +15,8 @@ export const STORE = [      // [id, kind, name, price, what it does]
   ['optic-dot', 'optic', 'Red dot', 220, 'No magnification, fast up close'], ['optic-long', 'optic', 'Long range scope', 600, 'Brings deer almost twice as close'],
   ['brake', 'muzzle', 'Muzzle brake', 130, 'Half the recoil, but louder'], ['suppressor', 'muzzle', 'Suppressor', 700, 'Quieter: fewer deer hear it'],
   ['bipod', 'rig', 'Bipod', 120, 'Folded under the barrel'], ['sling', 'rig', 'Leather sling', 45, 'A strap that swings as you walk'], ['cuff', 'rig', 'Shell holder', 30, 'Five spare rounds on the stock'],
+  ['p-dot', 'optic', 'Pistol red dot', 190, 'For the .45. A glowing dot, quick to find'], ['p-comp', 'muzzle', 'Compensator', 110, 'For pistols. The muzzle climbs a third less, but it is louder'], ['p-suppressor', 'muzzle', 'Pistol suppressor', 480, 'For pistols. Much quieter: fewer deer hear it'],
+  ['p-light', 'rig', 'Weapon light', 140, 'For pistols. Lights the woods ahead at first light'], ['p-laser', 'rig', 'Green laser', 260, 'For pistols. Shots without aiming land on the dot'], ['p-mag', 'rig', 'Extended magazine', 60, 'For pistols. Five more rounds'],
   ['rubber', 'field', 'Rubber boots', 110, 'Quiet, and hold less scent: deer notice you 12% later'], ['nose', 'field', 'Scent-free wash', 35, 'Deer notice you 8% later']];
 export const PAST = [       // how the hunter grew up decides what they start with
   { id: 'woods', name: 'Raised in these woods', what: 'Your grandfather left you his .30-30 and a leather sling.', money: 350, owned: ['lever3030', 'sling'] },
@@ -32,7 +34,7 @@ export function createCareer(save, keepIt) {
     buy(id) { if (!L.canBuy(id)) return false; c().money -= ITEM[id].price; c().owned.push(id); told(); return true },
     earn(n) { if (!c()) return 0; n = Math.max(0, Math.round(n)); c().money += n; c().earned = (c().earned || 0) + n; told(); return n },
     reward: f => L.earn(Math.round((40 + f.rating * 3 + (f.tier === 'Record' ? 400 : f.tier === 'Trophy' ? 120 : 0)) / 5) * 5),
-    fits(rifle, fit) { const f = { ...fit }; if (/^optic/.test(f.optic) && !L.owns(f.optic)) f.optic = 'scope'; if (f.muzzle !== 'bare' && !L.owns(f.muzzle)) f.muzzle = 'bare'; for (const k of ['bipod', 'sling', 'cuff']) if (!L.owns(k)) f[k] = false; return f },
+    fits(rifle, fit) { const f = { ...fit }; if (/^optic/.test(f.optic) && !L.owns(f.optic)) f.optic = 'scope'; if (f.muzzle !== 'bare' && !L.owns(f.muzzle)) f.muzzle = 'bare'; for (const k of ['tip', 'rail']) if (/^p-/.test(f[k] || '') && !L.owns(f[k])) f[k] = k === 'tip' ? 'open' : 'none'; for (const k of ['bipod', 'sling', 'cuff', 'p-dot', 'p-mag']) if (!L.owns(k)) f[k] = false; return f },
     begin({ name, past, money, owned, whole }) { const p = !whole && c()?.provisional ? c() : null, first = p && (PAST.find(q => q.id === p.past) || PAST[0]), bought = p ? p.owned.filter(i => !first.owned.includes(i)) : [], extra = p?.earned || 0;      // whatever a stand-in earned and bought goes to the hunter who takes over (whole: it is already counted in money and owned)
       save.career = { name, past, money: Math.max(0, money + extra - bought.reduce((s, i) => s + L.price(i), 0)), owned: [...new Set([...owned, ...bought])], since: Date.now(), earned: extra }; told() }, change(o) { Object.assign(c(), o); told() },
     onchange(f) { ears.add(f); return () => ears.delete(f) },

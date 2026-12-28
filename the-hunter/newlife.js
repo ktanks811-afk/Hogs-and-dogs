@@ -2,8 +2,8 @@
 //   const N = createNewLife({ $, view, renderer, make, life, save, keepIt, calm, RIFLES, GEAR })
 //   N.open('new' | 'look')  shows it;  N.ondone = what => {}  after it closes ('new', 'look' or 'back');  N.on: is it showing
 // The hunter stands in front of a picture of camp, drawn by the game's own renderer, so there is no second 3D view to pay for.
-import * as THREE from 'three'; import { HunterMotion, rifleParts } from './hunter-motion.js'; import { Attachments } from './attachments.js'; import { openModel } from './woods-mesh.js';
-import { READY, tidy, chance, cover, CLOTH, TONES, EYES, HAIRS, CUTS, BEARDS, TOPS, HATS, PAINTS, AGES } from './maker.js'; import { PAST, STORE, item } from './career.js';
+import * as THREE from 'three'; import { HunterMotion, rifleParts } from './hunter-motion.js'; import { Attachments, kitFiles } from './attachments.js'; import { openModel } from './woods-mesh.js';
+import { READY, tidy, chance, cover, CLOTH, TONES, EYES, HAIRS, CUTS, BEARDS, TOPS, HATS, PAINTS, AGES } from './maker.js'; import { PAST, STORE, item } from './career.js'; import { FIT, takes } from './first-person.js';
 
 const FIRST = { man: ['Wade', 'Luther', 'Cole', 'Marcus', 'Jesse', 'Amos', 'Travis', 'Isaiah', 'Boone', 'Curtis', 'Dale', 'Ezra'], woman: ['June', 'Ruby', 'Hannah', 'Loretta', 'Sadie', 'Naomi', 'Callie', 'Pearl', 'Tessa', 'Ivy', 'Della', 'Maya'] }, LAST = ['Tatum', 'Hollis', 'Pickett', 'Boyd', 'Greer', 'Mabry', 'Sutton', 'Rainey', 'Calloway', 'Whitfield', 'Dawson', 'Ellis'], pick = a => a[Math.floor(Math.random() * a.length)];
 const LOOKS = `
@@ -64,7 +64,7 @@ export function createNewLife({ $, view, renderer, make, life, save, keepIt, cal
   let gunFor = '', gunTurn = 0; async function carry() {      // the weapon in their hands, with what is fitted to it
     const id = pickRifle(), fit = N.fit || {}, key = JSON.stringify([id, fit]); if (key === gunFor || !S) return; gunFor = key; const my = ++gunTurn; if (!id) { S.rifle?.removeFromParent(); id || (gunFor = ''); return }
     try {
-      const kits = { optic: /^optic/.test(fit.optic || '') && fit.optic, muzzle: fit.muzzle && fit.muzzle !== 'bare' && fit.muzzle, bipod: fit.bipod && 'bipod', cuff: fit.cuff && 'cuff-' + id }, names = Object.values(kits).filter(Boolean); const [g, ...k] = await Promise.all([openModel(`guns/${id}.json`), ...names.map(n => openModel(`guns/kit/${n}.json`).catch(() => null))]); if (my !== gunTurn) return;
+      const kits = kitFiles(fit, id), names = Object.values(kits).filter(Boolean); const [g, ...k] = await Promise.all([openModel(`guns/${id}.json`), ...names.map(n => openModel(`guns/kit/${n}.json`).catch(() => null))]); if (my !== gunTurn) return;
       const next = g.scene.getObjectByName('rifle'); next.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false } }); const kit = new Attachments(next); for (const o of k) if (o) kit.add(o.scene); if (fit.optic === 'irons') kit.useIrons(true); kit.sling = !!fit.sling; S.rifle?.removeFromParent(); S.rifle = next; S.kit = kit; if (S.rig) hold();
     } catch (e) { gunFor = ''; console.warn('weapon', e) }
   }
@@ -94,13 +94,13 @@ export function createNewLife({ $, view, renderer, make, life, save, keepIt, cal
     const c = el('div', undefined, 'cards'); for (const p of PAST) { const b = el('button'); b.dataset.k = 'past' + p.id; b.append(el('b', p.name), el('span', p.what), el('i', `${dollars(p.money)} in your pocket`)); b.setAttribute('aria-pressed', past === p.id); b.onclick = () => { past = p.id; cart = []; shopRifle = ''; settle(); carry(); fill(true) }; c.append(b) } return [part('Name', n), part('How you grew up', c)];
   }
   const P0 = () => PAST.find(p => p.id === past), kept = () => { const c = save.career; if (!c?.provisional) return { owned: [], money: 0 }; const f = (PAST.find(p => p.id === c.past) || PAST[0]).owned, owned = c.owned.filter(i => !f.includes(i)); return { owned, money: Math.max(0, (c.earned || 0) - owned.reduce((s, i) => s + (item(i)?.price || 0), 0)) } }, has = () => [...P0().owned, ...kept().owned], known = () => STORE.filter(([id, kind]) => kind === 'rifle' || kind === 'shotgun' || kind === 'pistol' || kind === 'bow' ? RIFLES.some(r => r.id === id) : true), arms = () => own.filter(id => RIFLES.some(r => r.id === id)), left = () => P0().money + kept().money - cart.reduce((s, id) => s + item(id).price, 0);
-  const suits = id => { const r = RIFLES.find(r => r.id === shopRifle); if (!r) return false; const g = GEAR.find(g => g[1] === id || g[0] === id); return !r.fits || !g || r.fits.includes(id) || r.fits.includes(g[0]) };
-  function settle() { own = [...new Set([...has(), ...cart])]; if (!arms().includes(shopRifle)) shopRifle = arms()[0] || ''; N.fit = { optic: 'scope', muzzle: 'bare', bipod: false, sling: false, cuff: false }; for (const id of own) { const g = GEAR.find(g => g[1] === id || g[0] === id && g[1] === true); if (g && suits(id)) N.fit[g[0]] = g[1] === true ? true : g[1] } }
+  const suits = id => { const r = RIFLES.find(r => r.id === shopRifle); if (!r) return false; const g = GEAR.find(g => g[1] === id || g[0] === id); return !g || takes(r, g[0], g[1]) };
+  function settle() { own = [...new Set([...has(), ...cart])]; if (!arms().includes(shopRifle)) shopRifle = arms()[0] || ''; N.fit = { ...FIT }; for (const id of own) { const g = GEAR.find(g => g[1] === id || g[0] === id && g[1] === true); if (g && suits(id)) N.fit[g[0]] = g[1] === true ? true : g[1] } }
   const pickRifle = () => mode === 'new' ? shopRifle : save.rifle;
   function shop() {
     settle(); const out = [], note = el('p', arms().length ? `${dollars(left())} left. You can buy the rest at camp with what your deer earn you.` : `${dollars(left())} to spend. Pick a weapon to start with.`, 'note'); out.push(note);
     const list = kinds => { const g = el('div', undefined, 'shop'); for (const [id, kind, nm, price, what] of known()) { if (!kinds.includes(kind)) continue; const mine = has().includes(id), got = cart.includes(id), b = el('button'); b.dataset.k = 'buy' + id; b.append(el('span', nm), el('b', mine ? 'Yours' : got ? 'Bought' : dollars(price)), el('small', what)); b.setAttribute('aria-pressed', mine || got); b.disabled = !mine && !got && price > left(); b.onclick = () => { if (!mine) { if (got) cart = cart.filter(c => c !== id); else { cart.push(id); if (RIFLES.some(r => r.id === id)) shopRifle = id } } else if (RIFLES.some(r => r.id === id)) shopRifle = id; settle(); carry(); fill(true) }; g.append(b) } return g };
-    out.push(part('Weapons', list(['rifle', 'shotgun', 'pistol', 'bow'])), part('On the rifle', list(['optic', 'muzzle', 'rig'])), part('For the woods', list(['field']))); return out;
+    out.push(part('Weapons', list(['rifle', 'shotgun', 'pistol', 'bow'])), part('On the gun', list(['optic', 'muzzle', 'rig'])), part('For the woods', list(['field']))); return out;
   }
   function who() { const w = q('.who'), p = P0(); w.replaceChildren(name.trim() || 'Your hunter'); if (mode === 'new' && tab > 2) w.append(el('small', tab === 4 && shopRifle ? `${p.name}, carrying a ${RIFLES.find(r => r.id === shopRifle).name}` : p.name)) }
   function foot() {

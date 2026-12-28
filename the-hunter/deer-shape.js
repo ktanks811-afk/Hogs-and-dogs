@@ -2,6 +2,7 @@
 // Everything works on the plain geometry, so it costs nothing per frame. Used by deer-body.js on the map; the deer viewer uses `pregnant` too.
 //   const geo2 = pregnant(geo, .9)          0 = not showing, .5 = about four months, 1 = days from fawning
 //   const { geometries, rest, tips } = proportions(...)   see fawnScales
+import { TORCH, TORCH_GLSL } from './pistol-lights.js';
 import * as THREE from 'three';
 const S = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }, bell = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
 
@@ -60,9 +61,9 @@ export function antlers(geo, grow, velvet) {
 // ---------- coat ----------
 // uRed: summer red 0..1. uSpots: fawn spots. uLit: how much sun reaches this deer from the baked shade. One shader for every deer on the map.
 export function coat(mat, U, kind) {
-  mat.onBeforeCompile = s => { Object.assign(s.uniforms, U);
+  mat.onBeforeCompile = s => { Object.assign(s.uniforms, U, TORCH);
     s.vertexShader = 'varying vec3 vRest;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
-    let f = 'varying vec3 vRest; uniform float uRed, uSpots, uLit, uSky;\n' + s.fragmentShader;
+    let f = TORCH_GLSL + 'varying vec3 vRest; uniform float uRed, uSpots, uLit, uSky;\n' + s.fragmentShader;
     if (kind === 'Coat') f = f.replace('#include <color_fragment>', `#include <color_fragment>
       { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(.3, .59, .11)), hi = max(c.r, max(c.g, c.b)), sat = (hi - min(c.r, min(c.g, c.b))) / max(hi, .001);
         float tan1 = smoothstep(.16, .42, sat) * smoothstep(.012, .05, l) * smoothstep(.62, .34, l);        // brown hair, not the white throat, belly or black nose
@@ -77,7 +78,7 @@ export function coat(mat, U, kind) {
       #ifdef USE_SHADOWMAP
       float treeShade(sampler2D m, vec4 c, vec2 size) { vec3 w = c.xyz / c.w; if (max(abs(w.x - .5), abs(w.y - .5)) > .49 || w.z > 1.) return 1.; float a = 6.2832 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) * .35, s = 0.; for (int i = 0; i < 12; i++) { float t = float(i) * 2.39996 + a, q = sqrt((float(i) + .5) / 12.) * 5.5; s += step(w.z - .004, unpackRGBAToDepth(texture2D(m, w.xy + vec2(cos(t), sin(t)) * q / size))); } return smoothstep(0., 1., s / 12.); }
       #endif`);
-    f = f.replace('#include <lights_fragment_begin>', chunk.replace(soft, 'treeShade( directionalShadowMap[ i ], vDirectionalShadowCoord[ i ], directionalLightShadow.shadowMapSize )').replace(/RE_Direct\( directLight/g, 'directLight.color *= uLit;\n\t\tRE_Direct( directLight')).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= uSky * mix(.62, 1., smoothstep(-.6, .5, geometryNormal.y));');
+    f = f.replace('#include <lights_fragment_begin>', chunk.replace(soft, 'treeShade( directionalShadowMap[ i ], vDirectionalShadowCoord[ i ], directionalLightShadow.shadowMapSize )').replace(/RE_Direct\( directLight/g, 'directLight.color *= uLit;\n\t\tRE_Direct( directLight')).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= uSky * mix(.62, 1., smoothstep(-.6, .5, geometryNormal.y));\nif (uTorch.g > 0.) reflectedLight.indirectDiffuse += diffuseColor.rgb * .3183 * torch(-vViewPosition, geometryNormal, (viewMatrix * vec4(uTorchP, 1.)).xyz, (viewMatrix * vec4(uTorchD, 0.)).xyz);');
     s.fragmentShader = f; };
   mat.customProgramCacheKey = () => 'deer' + kind; return mat;
 }

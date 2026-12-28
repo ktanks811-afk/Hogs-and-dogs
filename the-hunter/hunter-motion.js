@@ -81,15 +81,18 @@ export class HunterMotion {
     this.rifle = rifle; Object.assign(this, rifleParts(rifle));
     this.root.add(rifle); this.shot = this.cyc = 9; this.kick = 0; this.loaded = true; this.rounds = this.gun.shots || 1; this.left = this.gun.cap || 0; this.re = null; this.eq = null; this.racked = 0; this.locked = 0; this.pull = 0; if (this.arrow) { this.arrow.visible = true; this.arrow.position.copy(H(this.arrow)); this.arrow.rotation.set(0, 0, 0); } this.#grips(); this.feel.raise.x = this.fp ? this.calm : 0; this.equip(true); this.update(0);
   }
-  // what a pistol is doing now: 'equip' | 'idle' | 'fire' | 'reload' | 'empty'. Read it, never set it: it follows from the count and the clocks, so the motion, the sounds and the ammo counter cannot disagree
-  get state() { return this.eq ? 'equip' : this.re ? 'reload' : this.shot < .22 ? 'fire' : this.gun.cap && this.left < 1 ? 'empty' : 'idle'; }
-  // up from the holster; with rack, the left hand also works the slide once
-  equip(rack = false) { if (!this.fp || this.gun.type !== 'pistol' || this.re) return; this.feel.raise.x = this.calm; this.feel.raise.v = 0; this.eq = { t: 0, rack: rack && this.left > 0, end: rack && this.left > 0 ? RACK.end : .38 }; }
+  // what a pistol or shotgun is doing now: 'equip' | 'idle' | 'fire' | 'reload' | 'empty'. Read it, never set it: it follows from the count and the clocks, so the motion, the sounds and the ammo counter cannot disagree
+  get state() { const work = this.gun.type === 'shotgun' && (this.cyc < this.gun.cycle || (this.gun.action === 'pump' && !this.loaded && this.shot < .5)); return this.eq ? 'equip' : this.re ? 'reload' : this.shot < .22 ? 'fire' : work ? this.gun.action === 'break' || this.shot > 1.6 ? 'reload' : 'fire' : (this.gun.cap ? this.left < 1 : this.gun.type === 'shotgun' && !this.loaded) ? 'empty' : 'idle'; }
+  // up into the hands. With rack it is also made ready: the left hand works the pistol's slide or the pump's fore-end once, and the double comes up open with two shells in it and snaps shut
+  equip(rack = false) { const { type, action, cycle } = this.gun; if (!this.fp || this.re) return;
+    if (type === 'shotgun') { if (this.cyc < cycle) return; rack &&= this.gun.cap ? this.left > 0 : this.loaded; this.feel.raise.x = this.calm; this.feel.raise.v = 0; if (rack && action === 'break') this.cyc = cycle * SHUT; this.eq = { t: 0, work: rack && action, end: !rack ? .38 : action === 'break' ? OPEN + cycle * (1 - SHUT) : PUMP + cycle + .05 }; return; }
+    if (type !== 'pistol') return; this.feel.raise.x = this.calm; this.feel.raise.v = 0; this.eq = { t: 0, rack: rack && this.left > 0, end: rack && this.left > 0 ? RACK.end : .38 }; }
   // the magazine is out of the grip
   get bare() { return !!this.re && this.gun.type === 'pistol' && this.re.t > .16 && this.re.t < 1.02; }
   #equip(dt) {
     const E = this.eq; this.racked = 0; if (!E) return; const was = E.t; E.t += dt; const at = (x) => was < x && E.t >= x;
     if (E.rack) { this.racked = smooth(RACK.back, RACK.held, E.t) * (1 - smooth(RACK.go, RACK.go + .05, E.t)); if (at(RACK.held)) { this.jolt(.008, .02); this.onpart?.('slide'); } if (at(RACK.go + .04)) this.jolt(-.012, -.03); }
+    if (E.work === 'pump' && at(PUMP)) { this.cyc = 0; this.onpart?.('rack'); } if (E.work === 'break') { if (E.t < OPEN) this.cyc = this.gun.cycle * SHUT; if (at(OPEN + this.gun.cycle * (.84 - SHUT))) this.onpart?.('shut'); }
     if (E.t >= E.end) { this.eq = null; this.racked = 0; }
   }
   // the view turned by this much (radians): the rifle follows late, and a heavy one later
@@ -261,7 +264,10 @@ export class HunterMotion {
       const t0 = this.t, o = this.eye, F = this.feel, lag = 1 - .80 * a, rise = F.raise.x; p = V(-.092, o.y - .190, .545).add(V(Math.sin(ph) * .013 * w, -Math.abs(Math.sin(ph)) * .014 * w + br * .0024, Math.sin(2 * ph) * .006 * w)); q = euler(-.055 + br * .003, .150 + Math.sin(ph) * .022 * w, .06 + Math.sin(ph) * .020 * w);
       if (this.gun.type === 'pistol') { p.add(V(.030, .045, -.095)); q = euler(-.10 + br * .003, .16 + Math.sin(ph) * .022 * w, .04 + Math.sin(ph) * .020 * w);
         const still = (1 - w) * this.calm, tip = this.empty = damp(this.empty || 0, this.state === 'empty' ? 1 : 0, 14, this.dt || 0); // idle: the wrists are never quite still. Empty: the hands turn it to show the open slide
-        q.multiply(euler(Math.sin(t0 * .83) * .010 * still - .10 * tip, Math.sin(t0 * .57 + 1) * .014 * still + .06 * tip, Math.sin(t0 * .69 + 2) * .016 * still + .22 * tip)); p.add(V(Math.sin(t0 * .57) * .0022 * still, Math.sin(t0 * .83 + .6) * .0020 * still + .018 * tip, 0)); } else if (this.gun.type === 'bow') { p.add(V(.120, .000, .060)); q = euler(-.02 + br * .003, -.04 + Math.sin(ph) * .015 * w, .72 + Math.sin(ph) * .020 * w); } // the bow is canted, so the woods stay in view
+        if (this.gun.level) q = euler(-.012 + br * .002, .010 + Math.sin(ph) * .014 * w, .03 + Math.sin(ph) * .014 * w); // with a laser or a light it is held level, so they point where you look
+        q.multiply(euler(Math.sin(t0 * .83) * .010 * still - .10 * tip, Math.sin(t0 * .57 + 1) * .014 * still + .06 * tip, Math.sin(t0 * .69 + 2) * .016 * still + .22 * tip)); p.add(V(Math.sin(t0 * .57) * .0022 * still, Math.sin(t0 * .83 + .6) * .0020 * still + .018 * tip, 0)); }
+      else if (this.gun.type === 'shotgun') { const still = (1 - w) * this.calm, tip = this.empty = damp(this.empty || 0, this.state === 'empty' ? 1 : 0, 9, this.dt || 0); q.multiply(euler(Math.sin(t0 * .61) * .006 * still - .05 * tip, Math.sin(t0 * .43 + 1) * .008 * still + .04 * tip, Math.sin(t0 * .52 + 2) * .009 * still + .20 * tip)); p.add(V(Math.sin(t0 * .43) * .0016 * still, Math.sin(t0 * .61 + .6) * .0018 * still + .014 * tip, 0)); } // a long gun moves less and slower
+      else if (this.gun.type === 'bow') { p.add(V(.120, .000, .060)); q = euler(-.02 + br * .003, -.04 + Math.sin(ph) * .015 * w, .72 + Math.sin(ph) * .020 * w); } // the bow is canted, so the woods stay in view
       const cant = this.gun.cant || 0; pa = V(o.x + sc * Math.sin(cant), o.y - sc * Math.cos(cant), o.z + .085 - (this.gun.fpEye ?? E)); qa = euler(br * .0015, 0, cant); // a bow without a peep is tipped, so its handle leaves the target in view
       p.lerp(pa, a); q.slerp(qa, a);
       p.add(V(F.yaw.x * .16 * lag + F.side.x * .25, -F.pitch.x * .14 * lag + F.climb.x * .09 - .30 * rise, -F.push.x)); // it turns about the shoulder, so it shifts as well as swings
@@ -343,6 +349,7 @@ export class HunterMotion {
   #blink(dt) { if (!this.blinkers) return; this.nextBlink -= dt; if (this.nextBlink < -.16) this.nextBlink = 1.8 + Math.random() * 4; const v = this.nextBlink < 0 ? Math.sin(-this.nextBlink / .16 * Math.PI) : 0; for (const m of this.blinkers) m.morphTargetInfluences[m.morphTargetDictionary.blink] = v; }
 }
 const RACK = { back: .36, held: .48, go: .54, end: .84 }; // drawing a pistol: seconds until the slide starts back, is all the way back, is let go, and the hand is home
+const PUMP = .40, SHUT = .71, OPEN = .34; // drawing a shotgun: when the pump is worked; how far through its work the double already is, and how long it stays open
 const FEED = [.30, .70]; // pump: seconds before the first shell, and for each one
 // how each kind jumps: back, up, aside, and round its own length
 const KICK = { rifle: [.060, .135, .030, .055], shotgun: [.074, .165, .036, .075], pistol: [.046, .250, .050, .110], bow: [-.090, -.300, .040, .300] };

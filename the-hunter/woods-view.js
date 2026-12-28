@@ -13,6 +13,7 @@
 //   Shadows: a fine map near you with every leaf and grass clump, a wide map past that, and one baked picture of the whole property, hills
 //     included. Both maps are kept and reused; when you have walked far enough a new copy is drawn a slice per frame, then swapped in whole.
 //   Meshes: 20-byte quantized vertices, stored compressed in tex/trees.glb and tex/camp.glb (woods-mesh.js, src/pack.mjs).
+import { TORCH, TORCH_GLSL } from './pistol-lights.js';
 import { createCreek, creekU, CHOP } from './woods-creek.js';
 import { createAir, airU, BOUNCE } from './woods-air.js';
 import * as THREE from 'three';
@@ -36,12 +37,12 @@ const MAPSIZE = EDGE * 2;
 
 // ---------- shared shader pieces ----------
 const U = { uTime: { value: 0 }, uWind: { value: 1 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() }, uHazeSun: { value: new THREE.Color() }, uDensity: { value: .006 }, uShadeMap: { value: null }, uSplat: { value: null }, uEye: { value: new THREE.Vector3() }, uCastC: { value: new THREE.Vector3() }, uCastR: { value: 50 }, uNoise: { value: null }, uCoverR: { value: 25 }, uFine: { value: null }, uFineM: { value: new THREE.Matrix4() }, uFineR: { value: 12 }, uBand: { value: new THREE.Vector4(16, 19, 40, 46) }, uHero: { value: new THREE.Vector2(6, 7) }, uZoom: { value: 1 }, uDark: { value: 0 },
-  uZenith: { value: new THREE.Color() }, uCloudShade: { value: null }, uSkyA: { value: null }, uSkyB: { value: null }, uSkyMix: { value: 0 }, uFlash: { value: new THREE.Color(0, 0, 0) }, uBoltAt: { value: new THREE.Vector3(0, 1, 0) }, uWet: { value: 0 }, uRain: { value: 0 }, uOver: { value: 0 }, uGloom: { value: 0 }, uGale: { value: new THREE.Vector2(0, 1) },
+  uZenith: { value: new THREE.Color() }, uCloudShade: { value: null }, uSkyA: { value: null }, uSkyB: { value: null }, uSkyMix: { value: 0 }, uFlash: { value: new THREE.Color(0, 0, 0) }, uBoltAt: { value: new THREE.Vector3(0, 1, 0) }, uWet: { value: 0 }, uRain: { value: 0 }, uOver: { value: 0 }, uGloom: { value: 0 }, uGale: { value: new THREE.Vector2(0, 1) }, ...TORCH,
   uPush: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 0)) }, uRings: { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, 0, -99, 0)) }, ...windU };
 Object.assign(U, creekU, airU);
 const FRAG_COMMON = /* glsl */`
 uniform vec3 uSun, uSunCol, uHaze, uHazeSun, uEye, uCastC, uFlash, uZenith; uniform float uDensity, uCastR, uTime, uDark, uWet, uRain, uOver; uniform sampler2D uShadeMap, uCloudShade; varying vec3 vW;
-float cloudy(vec3 p) { return 1. - .86 * (1. - uOver) * texture2D(uCloudShade, p.xz / 900. + .5).r; }      // the shadow of the clouds passing over
+${TORCH_GLSL}float cloudy(vec3 p) { return 1. - .86 * (1. - uOver) * texture2D(uCloudShade, p.xz / 900. + .5).r; }      // the shadow of the clouds passing over
 float hillShade(vec3 p) { return texture2D(uShadeMap, p.xz / ${MAPSIZE.toFixed(1)} + .5).b * cloudy(p); }
 vec2 bakedShade(vec3 p, float self) { float h = max(p.y - self, 0.); vec2 q = p.xz - uSun.xz * h / max(uSun.y, .12); vec2 s = texture2D(uShadeMap, q / ${MAPSIZE.toFixed(1)} + .5).rg; s.r = mix(s.r, 1., smoothstep(3., 13., h)); s.g = mix(s.g, 1., smoothstep(6., 22., h)); s.r *= cloudy(p); return s; }
 vec3 season(vec3 c, float k, float pine) { if (pine > .5) return c * vec3(1. + (k - .5) * .16, 1., 1. - (k - .5) * .22);      // each hardwood turns its own color: rust, tan, gold or dull brown
@@ -112,7 +113,7 @@ function patch(mat, o) {                      // o: { inst, leaf, frag, vert, no
     L = `vec3 sunSeen = vec3(0.); vec2 baked = bakedShade(vW, ${o.self || '0.'}); float castFade = smoothstep(uCastR - 9., uCastR - 1., distance(vW.xz, uCastC.xz));\n` + L;
     f = R(f, '#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#ifdef USE_SHADOWMAP\n' + SHADOW.replace(/TAPS/g, TAPS) + '#endif\n');
     f = R(f, '#include <lights_fragment_begin>', L);
-    f = R(f, '#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= mix(.46, 1.06, baked.g) ${o.occlude ? '* ' + o.occlude : o.inst ? '* mix(.55, 1., vShade)' : ''};${o.occlude ? ` reflectedLight.directDiffuse *= mix(.55, 1., ${o.occlude});` : ''}\nreflectedLight.indirectDiffuse += diffuseColor.rgb * .3183 * bounce(vW, worldN(normal));`);
+    f = R(f, '#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= mix(.46, 1.06, baked.g) ${o.occlude ? '* ' + o.occlude : o.inst ? '* mix(.55, 1., vShade)' : ''};${o.occlude ? ` reflectedLight.directDiffuse *= mix(.55, 1., ${o.occlude});` : ''}\nreflectedLight.indirectDiffuse += diffuseColor.rgb * .3183 * (bounce(vW, worldN(normal)) + torch(vW, worldN(normal), uTorchP, uTorchD));`);
     f = R(f, '#include <opaque_fragment>', `${surface(o)}${o.post || ''}\noutgoingLight = hazeOver(outgoingLight, vW);\n#include <opaque_fragment>`);
     s.vertexShader = v; s.fragmentShader = f;
   };

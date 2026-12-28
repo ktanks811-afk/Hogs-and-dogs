@@ -1,23 +1,32 @@
 // Fits attachments to a rifle and tells the rifle how they change it.
 //   const kit = new Attachments(rifle);  kit.add(gltf.scene);  kit.remove('optic');  kit.sling = true;  kit.update(dt, bodies);
-// Slots: optic, muzzle, bipod, cuff. After add or remove, read the rifle's numbers again with rifleParts(rifle).gun.
+// Slots: optic, muzzle, bipod, cuff; on a pistol dot, tip, rail, mag, each riding on the part it is fixed to (slide, barrel, frame, magazine). After add or remove, read the rifle's numbers again with rifleParts(rifle).gun.
 import * as T from 'three';
 const V = (x, y, z) => new T.Vector3(x, y, z);
+export const SLOTS = ['optic', 'muzzle', 'bipod', 'cuff', 'dot', 'tip', 'rail', 'mag'];
+// which model file each slot needs for this fit, or false
+export const kitFiles = (fit, gun) => ({ optic: /^optic/.test(fit.optic || '') && fit.optic, muzzle: !!fit.muzzle && fit.muzzle !== 'bare' && fit.muzzle, bipod: !!fit.bipod && 'bipod', cuff: !!fit.cuff && 'cuff-' + gun,
+  dot: !!fit['p-dot'] && 'p-dot', tip: /^p-/.test(fit.tip || '') && fit.tip, rail: /^p-/.test(fit.rail || '') && fit.rail, mag: !!fit['p-mag'] && 'p-mag' });
 export class Attachments {
   constructor(rifle) { this.rifle = rifle; this.base = { ...rifle.userData }; this.on = {}; this.irons = false; this.open = 0; this.deploy = false; this.strap = null; if (rifle.userData.sight === 'dot') rifle.getObjectByName('lens')?.traverse((m) => { if (m.isMesh) m.material = new T.MeshStandardMaterial({ color: 0xff9a80, transparent: true, opacity: .10, metalness: .9, roughness: .04, depthWrite: false }); }); }
   add(scene) {
     const o = scene.userData.slot ? scene : scene.getObjectByName('rifle'), d = o.userData, g = this.base; this.remove(d.slot); this.on[d.slot] = o;
     if (d.slot === 'optic') { o.position.set(0, g.rail[0], g.rail[1]); this.irons = false; }
     if (d.slot === 'muzzle') o.position.set(0, g.bore, g.muzzle);
+    const ride = { dot: ['Slide', .0632, 0], tip: ['barrel', g.bore, g.muzzle - (d.quiet ? 0 : .0009)], rail: ['Frame', .0112, g.muzzle - .041], mag: ['Magazine', 0, 0] }[d.slot], on = ride && this.rifle.getObjectByName(ride[0]); if (ride && !on) return null;
+    if (on) o.position.set(0, ride[1], ride[2]).sub(on.userData.home || on.position); // measured from the gun, hung on the part
     if (d.slot === 'bipod') o.position.set(0, g.studs[0][0] - .001, g.studs[0][1]);
     o.traverse((m) => { if (!m.isMesh) return; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; for (let p = m; p && p !== o; p = p.parent) if (p.name === 'lens') { m.castShadow = false; m.material = new T.MeshStandardMaterial({ color: 0xff9a80, transparent: true, opacity: .10, metalness: .9, roughness: .04, depthWrite: false }); break; } });
-    this.rifle.add(o); this.#apply(); return o;
+    (on || this.rifle).add(o); this.#apply(); return o;
   }
   remove(slot) { const o = this.on[slot]; if (!o) return; o.removeFromParent(); o.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) m.material[k]?.dispose(); m.material.dispose(); } }); delete this.on[slot]; this.#apply(); }
   useIrons(v) { this.irons = v && !!this.base.irons; if (this.irons) this.remove('optic'); this.#apply(); }
   #apply() {
     const g = this.base, { optic, muzzle } = this.on, u = this.rifle.userData, show = (n, v) => { const o = this.rifle.getObjectByName(n); if (o) o.visible = v; };
-    if (g.type && g.type !== 'rifle') { Object.assign(u, g); return; } // shotguns, pistols and bows keep their own sights
+    if (g.type && g.type !== 'rifle') { // shotguns, pistols and bows keep their own sights, unless a pistol is given a red dot
+      const { dot, tip, rail, mag } = this.on; Object.assign(u, g, { cap: g.cap, level: !!rail, heft: undefined });
+      if (dot) { u.sight = 'dot'; u.scope = .0632 + dot.userData.axis; } if (tip) { u.kick = g.kick * tip.userData.kick; u.muzzle = g.muzzle + tip.userData.length; } if (mag && g.cap) u.cap = g.cap + mag.userData.extra; return;
+    }
     Object.assign(u, g, { fpEye: undefined, muzzle: g.muzzle, sight: 'scope' }); show('scope', !optic && !this.irons); show('rail', !this.irons);
     if (optic) { const d = optic.userData; u.scope = g.rail[0] + d.axis; u.mag = d.mag; if (d.eyepiece !== undefined) u.eyepiece = g.rail[1] + d.eyepiece; if (d.mag === 1) { u.sight = 'dot'; u.fpEye = g.rail[1] - .068; } else u.sight = 'long'; }
     if (this.irons) { u.scope = g.irons; u.mag = 1; u.sight = 'irons'; }
