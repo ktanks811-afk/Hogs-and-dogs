@@ -175,6 +175,6 @@ export function createMissions({ $, save, keepIt, life, old = false, random = Ma
   M.tip = () => { const p = P(); if (p.sure || !p.tips) return; p.tips--; p.used++; const u = random(); p.sure = u < .65 ? 'buck-record' : u < .85 ? 'buck-legend' : 'doe-record'; M.deal = 'tip' + p.used; keepIt(); paint(); L.querySelector('[data-back]').focus({ preventScroll: true }) };
   M.show = () => { if (M.on) return; M.on = true; H?.rest(); paint(); box.hidden = false; R.scrollTop = 0; R.querySelector('[data-first]')?.focus({ preventScroll: true }) };
   M.hide = () => { if (!M.on) return; M.on = false; box.hidden = true; if (H?.playing()) $('view').focus({ preventScroll: true }); else first.isConnected && first.focus({ preventScroll: true }) };
-  addEventListener('keydown', e => { if (M.on) { if (e.code === 'Escape' || e.code === 'KeyJ') M.hide(); e.stopPropagation(); return } if (e.code === 'KeyJ' && !e.repeat && H?.playing() && $('card').hidden && $('sheet').hidden && $('store').hidden && e.target.tagName !== 'INPUT') { e.stopPropagation(); M.show() } }, true);
+  addEventListener('keydown', e => { if (M.on) { if (e.code === 'Escape' || e.code === 'KeyJ') M.hide(); e.stopPropagation(); return } if (e.code === 'KeyJ' && !e.repeat && H?.playing() && $('card').hidden && $('sheet').hidden && $('store').hidden && !document.getElementById('mygear')?.offsetWidth && e.target.tagName !== 'INPUT') { e.stopPropagation(); M.show() } }, true);
   chip(); M.toasts = toasts; return M;
 }

@@ -5,6 +5,7 @@
 //   life.money  life.owns(id)  life.price(id)  life.canBuy(id)
 //   life.buy(id)            true when it was bought: money goes down, the item is owned, and it is saved
 //   life.earn(dollars, why) life.reward(facts)    pay for a tagged deer, from its rating; returns the dollars
+//   life.has(id)            owned, and not left at camp      life.take(id, on)  bring it or leave it      life.back  the second weapon, '' for none (kept in career.home and career.back)
 //   life.onchange(fn)       called after anything changes; returns a function that stops it
 //   life.fits(rifleId, fit) the same fit with everything that is not owned taken off
 // Ids are the game's own: rifles from RIFLES, attachments by their GEAR value (or slot, for the yes/no ones).
@@ -36,6 +37,8 @@ export function createCareer(save, keepIt) {
     get on() { return !!c() }, get made() { return !!c() && !c().provisional }, get money() { return c()?.money ?? 0 }, get owned() { return c()?.owned || [] }, get name() { return c()?.name || '' }, get rifles() { return RIFLE.filter(L.owns) },
     owns: id => !c() || !ITEM[id] || c().owned.includes(id), price: id => ITEM[id]?.price ?? 0, canBuy: id => !!c() && !!ITEM[id] && !c().owned.includes(id) && !L.locked(id) && c().money >= ITEM[id].price, gate: null, locked: id => !L.owns(id) && L.gate?.(id) || 0,      // gate (missions.js): the level the store wants for it
    
+    has: id => L.owns(id) && !c()?.home?.includes(id), take(id, on) { if (!c() || !ITEM[id]) return; c().home = (c().home || []).filter(i => i !== id && ITEM[i]); if (!on) c().home.push(id); told() },
+    get back() { const b = c()?.back; return b && b !== save.rifle && RIFLE.includes(b) && L.owns(b) ? b : '' }, set back(id) { if (c()) { c().back = id; told() } },
     buy(id) { if (!L.canBuy(id)) return false; c().money -= ITEM[id].price; c().owned.push(id); told(); return true },
     earn(n) { if (!c()) return 0; n = Math.max(0, Math.round(n)); c().money += n; c().earned = (c().earned || 0) + n; told(); return n },
     reward: f => L.earn(Math.round((SHARE[f.animal] || 1) * (40 + f.rating * 3 + (f.tier === 'Record' ? 400 : f.tier === 'Trophy' ? 120 : 0)) * (L.bonus?.() || 1) / 5) * 5),
@@ -43,6 +46,6 @@ export function createCareer(save, keepIt) {
     begin({ name, past, money, owned, whole }) { const p = !whole && c()?.provisional ? c() : null, first = p && (PAST.find(q => q.id === p.past) || PAST[0]), bought = p ? p.owned.filter(i => !first.owned.includes(i) && !GIFT.includes(i)) : [], extra = p?.earned || 0;      // whatever a stand-in earned and bought goes to the hunter who takes over (whole: it is already counted in money and owned)
       save.career = { name, past, money: Math.max(0, money + extra - bought.reduce((s, i) => s + L.price(i), 0)), owned: [...new Set([...owned, ...bought, ...GIFT])], calls: 2, since: Date.now(), earned: extra }; told() }, change(o) { Object.assign(c(), o); told() },
     onchange(f) { ears.add(f); return () => ears.delete(f) },
-    soft: () => (L.steps?.() || 1) * (L.on && c().owned.includes('rubber') ? .88 : 1) * (L.on && c().owned.includes('nose') ? .92 : 1) };
+    soft: () => (L.steps?.() || 1) * (L.on && L.has('rubber') ? .88 : 1) * (L.on && L.has('nose') ? .92 : 1) };
   return L;
 }

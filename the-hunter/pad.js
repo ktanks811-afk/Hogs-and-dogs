@@ -1,6 +1,6 @@
 // Game controllers (Xbox, PlayStation, Switch and others that report the browser's standard layout), for the hunt and for every menu.
 //   const pad = createPad({ $, view, calm })      polls by itself; does nothing until a controller is used
-//   pad.hunt = { aim(on), fire(), zoom(factor), rifle(), down(), map(), menu(), skip(), film(), steady() }      what the buttons do in the hunt; set once the woods are loaded
+//   pad.hunt = { aim(on), fire(), zoom(factor), rifle(), swap(), down(), map(), menu(), skip(), film(), steady() }      what the buttons do in the hunt; set once the woods are loaded
 //   pad.walk [x, y]   pad.look(dt) -> [yaw, pitch] speeds in radians a second   pad.run   pad.on   pad.rumble(strong, weak, ms)   pad.tell(text)
 // Menus need nothing special: any visible .sheet, #card or [data-screen] is a screen (the last one in the page is on top), and every button, checkbox, list and slider in it can be reached.
 //   data-first marks where a screen starts, data-back what the back button presses, data-start what the start button presses. Without them the known ids below are used.
@@ -65,12 +65,13 @@ export function createPad({ $, view, calm }) {
   }
 
   // ---------- the hunt ----------
-  function hunt(dt) {
+  let west = 0; function hunt(dt) {
     const h = P.hunt; if (!h) return; if (h.film()) { P.walk = [0, 0]; if (hit('south') || hit('east')) h.skip(); if (!down.l2 && aiming) { aiming = false; h.aim(false) } return }
     P.walk = round(axes[0], axes[1], 1.15); const l = Math.hypot(...P.walk); if (hit('l3')) P.run = !P.run; if (l < .5) P.run = false; const e = round(axes[2], axes[3], 1.9); eye[0] = e[0]; eye[1] = e[1]; if (l > .1 || e[0] || e[1]) h.used();
     if (hit('l2')) { aiming = true; h.aim(true) } else if (aiming && !down.l2) { aiming = false; h.aim(false) } if (hit('r2')) h.fire();
     const z = (down.r1 || down.up ? 1 : 0) - (down.l1 || down.down ? 1 : 0); if (z) h.zoom(Math.exp(z * dt * 1.7));
-    if (hit('r3') || hit('left') && !(!aiming && h.dog?.())) h.reload?.(); if (hit('right')) h.calls?.(); if (hit('down') && !h.film() && h.pack && !aiming) h.pack(); if (hit('south')) h.use?.(); if (hit('west')) h.rifle(); else if (hit('east')) h.down(); else if (hit('north') || hit('select')) h.map(); else if (hit('start')) h.menu();
+    if (hit('r3') || hit('left') && !(!aiming && h.dog?.())) h.reload?.(); if (hit('right')) h.calls?.(); if (hit('down') && !h.film() && h.pack && !aiming) h.pack(); if (hit('south')) h.use?.(); if (hit('west')) west = .001; if (west && down.west && (west += dt) > .35) { west = 0; h.swap?.() } else if (west && !down.west) { west = 0; h.rifle() }      // a tap lowers the weapon, holding it takes the other one
+    if (hit('east')) h.down(); else if (hit('north') || hit('select')) h.map(); else if (hit('start')) h.menu();
   }
   P.look = dt => { if (!P.on) return turn; const k = 1 - Math.exp(-dt * 26), n = P.hunt?.steady() ?? 1; turn[0] += (-eye[0] * 2.7 * n - turn[0]) * k; turn[1] += (-eye[1] * 1.8 * n - turn[1]) * k; if (!eye[0] && !eye[1] && Math.hypot(...turn) < .0005) turn[0] = turn[1] = 0; return turn };
 

@@ -28,7 +28,7 @@ function shed(beam, burr, left) {      // a fist round the beam just above the b
 }
 
 export function createCalls({ $, renderer, scene, cam, gun, deer, turkeys, sound, life, me, say, yards, wayOf, wind, onhold }) {
-  const voice = new CallSound('./sounds/calls/', Object.values(PLAYS).flat().flatMap(p => p.clips?.map(c => c[1]) || ['bleat'])), props = {}, loading = {}, C = { on: false, id: life.owns('grunt') ? 'grunt' : 'hencall', playing: null, props, voice }, mine = () => ORDER.filter(id => life.owns(id)); let up = null, t = 0, told = 0, lastHm = null, wait = 0;
+  const voice = new CallSound('./sounds/calls/', Object.values(PLAYS).flat().flatMap(p => p.clips?.map(c => c[1]) || ['bleat'])), props = {}, loading = {}, C = { on: false, id: life.owns('grunt') ? 'grunt' : 'hencall', playing: null, props, voice }, mine = () => ORDER.filter(id => life.has(id)); let up = null, t = 0, told = 0, lastHm = null, wait = 0;
 
   // ---------- the models ----------
   const load = id => loading[id] ||= (id === 'hencall' ? Promise.resolve({ scene: hencall() }) : openModel(`guns/calls/${id}.json`)).then(async f => {
