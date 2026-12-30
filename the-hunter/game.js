@@ -1,5 +1,5 @@
 // The Hunter: puts the woods, the hunters and rifles, and the living herd together as one landscape game.
-import { createPad } from './pad.js';
+import { createPad } from './pad.js'; import { createPolish } from './polish.js';
 import { LOADS } from './ballistics.js'; import * as THREE from 'three';
 import { HALF, creekX } from './woods-map.js';
 import { createWoods, TIMES } from './woods-view.js';
@@ -265,7 +265,7 @@ async function start(saved = {}) {
   if (woods.time !== save.time) woods.setTime(save.time); press(sheetB, Object.keys(TIMES).indexOf(save.time)); go(camp); if (!newlife.on && !front.on) draw(0); $('dot').hidden = true; $('menu').classList.remove('solid'); $('go').disabled = false; $('gotext').textContent = 'Start hunting'; $('bar').style.width = 0;
   missions.join({ gun, deer, breaks, me, map, weather, playing: () => playing && !room.on && !kennel.on, dealt: () => season.slice(save.season.length), rest: () => { calls.toggle(false); setAim(false); mv = [0, 0]; keys.clear(); held.clear(); stick.style.opacity = 0; me.vx = me.vz = 0 } });
   guide = createGuide({ $, save, keepIt, pad, touch, outdoors: woodcraft, map, woods, deer, gun, calls, breaks, me, cam, view, yards, camp, go, setSky: () => setSky(), playing: () => playing, travel, say, onchange: card, restart: () => { season = ''; hunted = false; begin() } }); card();
-  window.hunt = { guide, ducks, turkeys, hound, kennel, outdoors: woodcraft, missions, room, calls, gear, swap, newlife, make, store, career, pad, legs, cloths, breaks, me, go, weather, setSky, map, woods, draw, renderer, cam, scene, toggle, setAim, setOut, shoot, gun, deer, life, begin, save, view, sound, tally, setTime, get playing() { return playing } }; game3D = { begin, store, gear, room, sound, setTime, setSky, hunted: () => hunted }; hunt.front = front; if (!window.HOLD) requestAnimationFrame(t => { last = t; frame(t) });
+  window.hunt = { guide, ducks, turkeys, hound, kennel, outdoors: woodcraft, missions, room, calls, gear, swap, newlife, make, store, career, pad, legs, cloths, breaks, me, go, weather, setSky, map, woods, draw, renderer, cam, scene, toggle, setAim, setOut, shoot, gun, deer, life, begin, save, view, sound, tally, setTime, get playing() { return playing } }; game3D = { begin, store, gear, room, sound, setTime, setSky, hunted: () => hunted }; hunt.front = front; try { createPolish(hunt) } catch (e) { console.error('polish', e) } if (!window.HOLD) requestAnimationFrame(t => { last = t; frame(t) });
   await front.join({ renderer, scene, cam, woods, map, weather, life, fx: gun.fx, ducks, store, pen: deer.pen, wild: wilds ? WILD : null, sound, gun, legs, deer, me, make, load: openModel, tick: dt => (woods.grass.lush = 1, clock += dt) });
 }
 const boot = d => start(d || {}).catch(e => { console.error(e); fail('The woods did not load. Reload the page.') });
