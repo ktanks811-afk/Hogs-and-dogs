@@ -4,7 +4,7 @@ export async function loadHerd(url = 'herd.json') { const r = await fetch(url); 
 const part = x => Math.min(1, Math.max(0, x));
 // Bucks: 80% rack (spread, beams, points and thickness, all in the rack score) and 20% weight. Does: weight alone.
 export function rate(d) {
-  const rating = Math.max(1, Math.round(100 * (d.sex === 'buck' ? .8 * part(d.rackScore / 220) + .2 * part(d.weightLb / 330) : part((d.weightLb - 70) / 156))));
+  const rating = Math.max(1, Math.round(100 * (d.sex === 'buck' ? .8 * part(d.rackScore / 253) + .2 * part(d.weightLb / 330) : part((d.weightLb - 76) / 168))));
   return { rating, tier: rating >= 85 ? 'Record' : rating >= 60 ? 'Trophy' : rating >= 40 ? 'Good' : 'Common' };
 }
 // one in how many deer, for a deer in a given coat

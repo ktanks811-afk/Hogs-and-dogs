@@ -36,7 +36,7 @@ export function createFrontMenu({ root, save, act, jobs, level, again, sky, line
 
   // ---------- the sky: starts at the player's own hour ----------
   const timeB = $('#f-time'), skyB = $('#f-sky'), soundB = $('#f-sound'), line = $('.now'); let loud = false; const heard = on => { loud = on; soundB.setAttribute('aria-pressed', loud); soundB.textContent = loud ? 'Sound on' : 'Sound off' };
-  const tell = () => { const a = sky.times.find(t => t[0] === sky.time())[1], b = lines[sky.time()]; timeB.textContent = a; skyB.textContent = sky.name(); timeB.setAttribute('aria-label', `Time of day: ${a}. Change it`); skyB.setAttribute('aria-label', `Weather: ${sky.name()}. Change it`); line.textContent = who() && !again() ? `Welcome back, ${who().name}. ${b}` : b };
+  const tell = () => { const a = sky.times.find(t => t[0] === sky.time())[1], b = lines[sky.time()]; timeB.textContent = a; skyB.textContent = sky.name(); timeB.setAttribute('aria-label', `Time of day: ${a}. Change it`); skyB.setAttribute('aria-label', `Weather: ${sky.name()}. Change it`); line.textContent = (sky.date ? sky.date() + '. ' : '') + (who() && !again() ? `Welcome back, ${who().name}. ${b}` : b) }; timeB.style.display = skyB.style.display = 'none';
   const after = (L, id) => L[(L.findIndex(q => q[0] === id) + 1) % L.length][0]; timeB.onclick = () => { sky.setTime(after(sky.times, sky.time())); tell() }; skyB.onclick = () => { sky.setSky(after(sky.skies, sky.sky())); tell() };
   soundB.onclick = () => { heard(!loud); sky.sound(loud) };
 

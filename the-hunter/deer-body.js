@@ -33,7 +33,7 @@ export class DeerPen {
     const once = f => { const seen = new Map(); each((g, k) => { const p = g.attributes.position, was = seen.get(p); if (was) { const c = new THREE.BufferGeometry(); for (const a in was.attributes) c.setAttribute(a, was.attributes[a]); c.index = g.index; return c } const r = f(g, k); r.index = g.index; if (r !== g) seen.set(p, r); return r }) };
     if (o.fawn !== undefined || o.slim) { const st = o.fawn !== undefined ? fawnScales(o.fawn) : slimNeck(o.slim); let r; once(g => { r = proportions([g], bones, st); return r.geometries[0] }); bones = r.bones; tips = o.fawn !== undefined ? r.tips : undefined }
     if (o.belly) once((g, k) => k === 'Coat' ? pregnant(g, names, o.belly) : g);
-    if (near.Antler) { if ((o.grow ?? 1) < .04) { delete near.Antler; delete far.Antler } else if ((o.grow ?? 1) < 1 || o.velvet) once((g, k) => k === 'Antler' ? antlers(g, o.grow ?? 1, o.velvet || 0) : g) }
+    if (near.Antler) { if ((o.grow ?? 1) < .04) { delete near.Antler; delete far.Antler } else if ((o.grow ?? 1) !== 1 || o.velvet) once((g, k) => k === 'Antler' ? antlers(g, o.grow ?? 1, o.velvet || 0) : g) }
     let low = 1; { const p = near.Coat.attributes.position, J = near.Coat.attributes.skinIndex, t = new Set(['hips', 'spine', 'spine2', 'chest'].map(n => names.indexOf(n))); for (let i = 0; i < p.count; i++) if (t.has(J.getX(i)) && p.getX(i) > 0 && p.getX(i) < .2) low = Math.min(low, p.getY(i)) }
     const s = { near, far, bones, tips, lie: [low - .012 - .045 * (o.belly || 0), low + .010 - .045 * (o.belly || 0)], inverses: bones.map(b => new THREE.Matrix4().makeTranslation(-b[2][0], -b[2][1], -b[2][2])) }; this.shapes.set(key, s); return s;
   }

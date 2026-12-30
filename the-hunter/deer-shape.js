@@ -55,7 +55,7 @@ export const slimNeck = k => n => /neck/.test(n) ? [1, 1, 1 - .30 * k] : null;
 export function antlers(geo, grow, velvet) {
   const P = geo.attributes.position; let sx = 0, n = 0, y0 = 1e9; for (let i = 0; i < P.count; i++) y0 = Math.min(y0, P.getY(i)); const base = [0, 0].map(() => new THREE.Vector3()), c = [0, 0];
   for (let i = 0; i < P.count; i++) if (P.getY(i) < y0 + .02) { const s = P.getZ(i) > 0 ? 1 : 0; base[s].add(new THREE.Vector3().fromBufferAttribute(P, i)); c[s]++ } base.forEach((b, i) => b.divideScalar(c[i] || 1));
-  const N = geo.attributes.normal, q = new THREE.Vector3(); return warp(geo, (p, i) => { const b = base[P.getZ(i) > 0 ? 1 : 0], fat = .0035 * velvet + .004 * (1 - grow); p.sub(b); q.fromBufferAttribute(N, i); p.multiplyScalar(grow).add(b).addScaledVector(q, fat) });
+  const N = geo.attributes.normal, q = new THREE.Vector3(); return warp(geo, (p, i) => { const b = base[P.getZ(i) > 0 ? 1 : 0], fat = .0035 * velvet + .004 * Math.max(0, 1 - grow); p.sub(b); q.fromBufferAttribute(N, i); p.multiplyScalar(grow).add(b).addScaledVector(q, fat) });
 }
 
 // ---------- coat ----------

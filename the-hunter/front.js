@@ -5,7 +5,7 @@
 //   front.cover()     something else takes the screen (the store, the cabin, the hunter's mirror)      front.back()   and gives it back
 //   front.draw(dt)    each frame while front.live; front.size() after the window changes
 // It opens by itself, except after `#setup` in the address or window.NOFRONT = true (for tests), and right after driving to another place.
-import { createFrontMenu } from './front-menu.js';
+import { dateLine } from './almanac.js'; import { createFrontMenu } from './front-menu.js';
 
 const LINES = {
   woods: { animal: 'a deer', dawn: 'Bucks are slipping back to bed.', sunrise: 'Deer are out in the green field.', morning: 'Does are feeding along the creek.', midday: 'Most deer are bedded in the thick stuff.', evening: 'Deer are moving toward the field.' },
@@ -22,7 +22,7 @@ export function createFront({ $, view, save, career, missions, calm, phone, TIME
   if (!career.made && !save.kills.length) { const h = new Date().getHours(); save.time = h < 9 ? 'sunrise' : h < 12 ? 'morning' : h < 15 ? 'midday' : 'evening'; marks() }
   const cap = s => s[0].toUpperCase() + s.slice(1), film = () => F.live ? F.film : null;
   const page = createFrontMenu({ root, save: () => save, turned: () => view.turned, jobs: () => missions.list(), level: () => missions.level, again: hunted, act, lines: LINES[place] || LINES.woods,
-    sky: { times: Object.keys(TIMES).map(t => [t, TIMES[t].label || cap(t)]), time: () => save.time, setTime(t) { save.time = t; marks(); film()?.change(setTime) }, skies: Object.entries(WEATHERS), sky: () => save.weather, name: () => WEATHERS[save.weather], setSky(s) { save.weather = s; marks(); if (F.film) setSky() }, sound(on) { const s = sound(); if (!s) return; if (on) s.unlock().catch(() => { }); else { game?.weather.quiet(); s.mute() } } } });
+    sky: { date: () => dateLine(save), times: Object.keys(TIMES).map(t => [t, TIMES[t].label || cap(t)]), time: () => save.time, setTime(t) { save.time = t; marks(); film()?.change(setTime) }, skies: Object.entries(WEATHERS), sky: () => save.weather, name: () => WEATHERS[save.weather], setSky(s) { save.weather = s; marks(); if (F.film) setSky() }, sound(on) { const s = sound(); if (!s) return; if (on) s.unlock().catch(() => { }); else { game?.weather.quiet(); s.mute() } } } });
 
   // ---------- the hunt's own things step out of the picture while the film runs ----------
   function stage() { const { gun, legs, deer, me } = game; if (rooted.length) return; rooted = [gun.root].map(o => [o, o.visible]); gun.root.visible = false; legs.update(0, me, false); deer.away() }
