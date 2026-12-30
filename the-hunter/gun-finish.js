@@ -3,6 +3,10 @@
 //   dress(rifle)      call once for a weapon, before its materials are first drawn
 import * as THREE from 'three';
 let tex = null;
+// Finishes: paint for the steel and for the stock, chosen for each weapon. [name, steel colour or null, stock colour or null]
+export const FINISHES = { factory: ['Factory', null, null], blued: ['Blued steel', [.09, .12, .19], null], stainless: ['Stainless', [.80, .81, .83], null], bronze: ['Burnt bronze', [.50, .33, .18], null], black: ['Blackout', [.05, .05, .055], [.06, .06, .06]], olive: ['Olive drab', null, [.30, .34, .18]], earth: ['Dark earth', [.52, .42, .29], [.56, .45, .30]], snow: ['Snow', null, [.86, .86, .84]] };
+const PAINT = { uSteelTint: { value: new THREE.Color(1, 1, 1) }, uStockTint: { value: new THREE.Color(1, 1, 1) }, uPaint: { value: new THREE.Vector2(0, 0) } };
+export function paint(id) { const f = FINISHES[id] || FINISHES.factory; if (f[1]) PAINT.uSteelTint.value.setRGB(...f[1]); if (f[2]) PAINT.uStockTint.value.setRGB(...f[2]); PAINT.uPaint.value.set(f[1] ? .88 : 0, f[2] ? .88 : 0) }
 function picture() {      // red and green: which way each spot leans. blue: its height. alpha: slow smears
   if (tex) return tex; const n = 256, h = new Float32Array(n * n), s = new Float32Array(n * n); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const add = (to, cells, k) => { const g = Float32Array.from({ length: cells * cells }, rnd), f = x => x * x * (3 - 2 * x); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = x / n * cells, v = y / n * cells, i = u | 0, j = v | 0, a = f(u - i), b = f(v - j), i1 = (i + 1) % cells, j1 = (j + 1) % cells; to[y * n + x] += k * ((g[j * cells + i] * (1 - a) + g[j * cells + i1] * a) * (1 - b) + (g[j1 * cells + i] * (1 - a) + g[j1 * cells + i1] * a) * b) } };
@@ -14,8 +18,10 @@ export function dress(o) {
   const map = { value: picture() }; o.traverse(m => {
     if (!m.isMesh || !m.material.isMeshStandardMaterial || m.material.name !== 'rifle' || m.material.userData.finish) return;
     m.material.userData.finish = s => {
-      s.uniforms.tFine = map; s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vOP, vON; void main() { vOP = position; vON = normal;');
-      s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec3 vOP, vON; uniform sampler2D tFine; uniform mat3 normalMatrix; void main() {')
+      s.uniforms.tFine = map; Object.assign(s.uniforms, PAINT); s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vOP, vON; void main() { vOP = position; vON = normal;');
+      s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec3 vOP, vON; uniform sampler2D tFine; uniform vec3 uSteelTint, uStockTint; uniform vec2 uPaint; uniform mat3 normalMatrix; void main() {')
+        .replace('#include <normal_fragment_begin>', `{ float lum = dot(diffuseColor.rgb, vec3(.3, .59, .11)), st = smoothstep(.35, .7, metalnessFactor); diffuseColor.rgb = mix(diffuseColor.rgb, uSteelTint * (.3 + lum * 1.5), uPaint.x * st); diffuseColor.rgb = mix(diffuseColor.rgb, uStockTint * (.35 + lum * 1.6), uPaint.y * (1. - st)); }
+#include <normal_fragment_begin>`)
         .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
           vec3 an = abs(vON); bool endOn = an.z > max(an.x, an.y), sideOn = an.x > an.y; vec3 gu = sideOn ? vec3(0., 1., 0.) : vec3(1., 0., 0.), gv = endOn ? vec3(0., 1., 0.) : vec3(0., 0., 1.);
           vec2 gp = vec2(dot(vOP, gu), dot(vOP, gv)); float steel = smoothstep(.35, .7, metalnessFactor), warm = (1. - steel) * smoothstep(.02, .07, diffuseColor.r - diffuseColor.b);
@@ -25,6 +31,6 @@ export function dress(o) {
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           { vec2 lean = (fine.rg - .5) * mix(mix(.55, .42, warm), .10, steel); normal = normalize(normal + (normalMatrix * gu) * lean.x + (normalMatrix * gv) * lean.y * (steel > .5 && !endOn ? .2 : 1.)); }`);
     };
-    m.material.onBeforeCompile = m.material.userData.finish; m.material.customProgramCacheKey = () => 'finish' + (m.material.userData.open ? '1' : '0');
+    m.material.onBeforeCompile = m.material.userData.finish; m.material.customProgramCacheKey = () => 'finish2' + (m.material.userData.open ? '1' : '0');
   });
 }

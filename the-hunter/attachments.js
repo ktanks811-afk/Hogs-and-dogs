@@ -31,6 +31,7 @@ export class Attachments {
     if (optic) { const d = optic.userData; u.scope = g.rail[0] + d.axis; u.mag = d.mag; if (d.eyepiece !== undefined) u.eyepiece = g.rail[1] + d.eyepiece; if (d.mag === 1) { u.sight = 'dot'; u.fpEye = g.rail[1] - .068; } else u.sight = 'long'; }
     if (this.irons) { u.scope = g.irons; u.mag = 1; u.sight = 'irons'; }
     if (muzzle) { u.kick = g.kick * muzzle.userData.kick; u.muzzle = g.muzzle + muzzle.userData.length; }
+    if (this.on.bipod) u.kick = (u.kick ?? g.kick) * .8;      // the weight out front holds the muzzle down
   }
   set sling(v) { if (v && !this.strap) this.strap = new Strap(this.rifle, this.base.studs); else if (!v && this.strap) { this.strap.dispose(); this.strap = null; } }
   get sling() { return !!this.strap; }
